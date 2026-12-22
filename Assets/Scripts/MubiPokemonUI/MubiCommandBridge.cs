@@ -94,6 +94,8 @@ namespace MubiPokemonUI
             return true;
         }
 
+        public static bool Send(string command, string toastLabel = null) => SendCommand(command, toastLabel);
+
         public static bool SendCommand(string command, string toastLabel = null)
         {
             if (Time.unscaledTime - _lastSendTime < CooldownSec)

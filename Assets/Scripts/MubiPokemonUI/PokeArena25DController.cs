@@ -6,6 +6,8 @@ using UnityEngine.UI;
 
 namespace MubiPokemonUI
 {
+    using Image = UnityEngine.UI.Image;
+    using Sprite = UnityEngine.Sprite;
     /// <summary>
     /// 2.5D 3v3 Pokémon Pet Arena Battle System (Poke Dai Chien style):
     /// - 3v3 formation with angled 2.5D perspective camera, dynamic skill zoom & hit shake

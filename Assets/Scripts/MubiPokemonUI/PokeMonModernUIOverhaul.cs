@@ -4,6 +4,8 @@ using UnityEngine.UI;
 
 namespace MubiPokemonUI
 {
+    using Image = UnityEngine.UI.Image;
+    using Sprite = UnityEngine.Sprite;
     /// <summary>
     /// Modern Pokémon Cyber-Glass HUD Overhaul:
     /// Replaces legacy NRO brown/yellow HUD buttons with a sleek modern Pokémon interface:

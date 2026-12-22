@@ -4,6 +4,8 @@ using UnityEngine.UI;
 
 namespace MubiPokemonUI
 {
+    using Image = UnityEngine.UI.Image;
+    using Sprite = UnityEngine.Sprite;
     /// <summary>
     /// Lightweight 60fps UI VFX animation helper for MUBI Dragon Hera windows:
     /// - Elastic window pop-in / close fade

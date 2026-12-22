@@ -3,6 +3,8 @@ using UnityEngine.UI;
 
 namespace MubiPokemonUI
 {
+    using Image = UnityEngine.UI.Image;
+    using Sprite = UnityEngine.Sprite;
     /// <summary>
     /// Dragon Hera-inspired dark obsidian + gold + cyan palette and procedural rounded sprites.
     /// Zero external textures required — works immediately in any Unity 2022.3 project.

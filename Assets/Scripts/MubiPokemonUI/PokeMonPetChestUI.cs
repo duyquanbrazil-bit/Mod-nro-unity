@@ -5,6 +5,8 @@ using UnityEngine.UI;
 
 namespace MubiPokemonUI
 {
+    using Image = UnityEngine.UI.Image;
+    using Sprite = UnityEngine.Sprite;
     /// <summary>
     /// Rương Pet (Pet Chest / Test Opener) — Built for instant testing of the locked 16-Pet Roster & Stickers:
     /// 1) Rương Pet Dạng Thường (mở ra 16 dòng Pet ở Dạng Thường / Mảnh Ghép)

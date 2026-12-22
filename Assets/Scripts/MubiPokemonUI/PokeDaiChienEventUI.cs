@@ -5,6 +5,8 @@ using UnityEngine.UI;
 
 namespace MubiPokemonUI
 {
+    using Image = UnityEngine.UI.Image;
+    using Sprite = UnityEngine.Sprite;
     /// <summary>
     /// Full Poke Dai Chien Event Hub (4 Tabs):
     /// 1) Sự Kiện (Đăng Nhập / Tích Luỹ / Phúc Lợi)

@@ -5,6 +5,8 @@ using UnityEngine.UI;
 
 namespace MubiPokemonUI
 {
+    using Image = UnityEngine.UI.Image;
+    using Sprite = UnityEngine.Sprite;
     /// <summary>
     /// Bright sky-blue glossy Dragon Hera style UI (matching 341678.jpg) with FULL 30 REAL POKEMON ITEMS:
     /// - Tabs: Hành trang | Thông tin | Bang hội | Đệ tử (Pet 3D has its own separate HUD button!)

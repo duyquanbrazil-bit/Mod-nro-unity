@@ -4,6 +4,8 @@ using UnityEngine.UI;
 
 namespace MubiPokemonUI
 {
+    using Image = UnityEngine.UI.Image;
+    using Sprite = UnityEngine.Sprite;
     /// <summary>
     /// Dragon Hera-style Event & Pokémon Modal with a right-side vertical tab bar:
     ///   1. Điểm danh (7 ngày)     -> /diemdanh

@@ -6,6 +6,8 @@ using PokeMaster.UI;
 
 namespace MubiPokemonUI
 {
+    using Image = UnityEngine.UI.Image;
+    using Sprite = UnityEngine.Sprite;
     /// <summary>
     /// MUBI v15 Final Pet System:
     /// - Authentic Cosmic PokéDex 3D Stage (hexagonal starry dome + double-ring cyan pedestal + VFX aura)

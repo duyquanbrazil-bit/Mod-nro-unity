@@ -5,6 +5,8 @@ using UnityEngine.UI;
 
 namespace MubiPokemonUI
 {
+    using Image = UnityEngine.UI.Image;
+    using Sprite = UnityEngine.Sprite;
     /// <summary>
     /// Dragon Hera-styled Character Selection UI (matching 341737.jpg):
     /// - HD floating sky ruins background (Resources/Pokedex/BG/char_select_bg)
