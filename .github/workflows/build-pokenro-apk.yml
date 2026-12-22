@@ -1,0 +1,106 @@
+name: Build PokeNRO Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      server_ip:
+        description: "IP VPS MUBI Pokemon"
+        required: true
+        default: "103.82.135.229"
+      server_port:
+        description: "Port server"
+        required: true
+        default: "14445"
+      server_name:
+        description: "Ten may chu hien thi trong game"
+        required: true
+        default: "PokeNRO"
+
+jobs:
+  build-android:
+    name: Build PokeNRO APK (Unity 2022.3.62f1)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Patch IP, ServerList & PokeNRO Branding
+        env:
+          SERVER_IP: ${{ inputs.server_ip || '103.82.135.229' }}
+          SERVER_PORT: ${{ inputs.server_port || '14445' }}
+          SERVER_NAME: ${{ inputs.server_name || 'PokeNRO' }}
+        run: |
+          python3 - << 'PYEOF'
+          import os, re
+
+          ip = os.environ["SERVER_IP"].strip()
+          port = os.environ["SERVER_PORT"].strip()
+          sname = os.environ["SERVER_NAME"].strip()
+          server_entry = f"{sname}:{ip}:{port}:0,0,0"
+
+          # 1. Patch GameMidlet.cs
+          gm_path = "Assets/Scripts/GameMidlet.cs"
+          if os.path.exists(gm_path):
+              s = open(gm_path, "r", encoding="utf-8", errors="ignore").read()
+              s = re.sub(r'(public\s+static\s+string\s+IP\s*=\s*")[^"]*(")', rf'\g<1>{ip}\2', s)
+              s = re.sub(r'(public\s+static\s+int\s+PORT\s*=\s*)\d+', rf'\g<1>{port}', s)
+              open(gm_path, "w", encoding="utf-8").write(s)
+              print("Patched GameMidlet.cs ->", ip, port)
+
+          # 2. Patch ServerListScreen.cs
+          sl_path = "Assets/Scripts/ServerListScreen.cs"
+          if os.path.exists(sl_path):
+              s = open(sl_path, "r", encoding="utf-8", errors="ignore").read()
+              for var in ["javaVN", "smartPhoneVN", "javaIn", "smartPhoneIn", "javaE", "smartPhoneE"]:
+                  s = re.sub(
+                      rf'(public\s+static\s+string\s+{var}\s*=\s*")[^"]*(")',
+                      rf'\g<1>{server_entry}\2',
+                      s
+                  )
+              s = re.sub(
+                  r'(public\s+static\s+string\s+linkGetHost\s*=\s*")[^"]*(")',
+                  r'\g<1>\2',
+                  s
+              )
+              open(sl_path, "w", encoding="utf-8").write(s)
+              print("Patched ServerListScreen.cs ->", server_entry)
+
+          # 3. Patch ProjectSettings.asset (App Name & Package ID)
+          ps_path = "ProjectSettings/ProjectSettings.asset"
+          if os.path.exists(ps_path):
+              s = open(ps_path, "r", encoding="utf-8", errors="ignore").read()
+              s = re.sub(r'(productName:\s*).*', rf'\g<1>{sname}', s)
+              s = re.sub(r'(Android:\s*)[a-zA-Z0-9_.]+', r'\g<1>com.pokenro.mubi', s)
+              open(ps_path, "w", encoding="utf-8").write(s)
+              print("Patched ProjectSettings.asset ->", sname)
+          PYEOF
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-2022.3.62f1-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-2022.3.62f1-
+
+      - name: Build Android APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 2022.3.62f1
+          targetPlatform: Android
+          androidExportType: androidPackage
+          buildName: PokeNRO
+          buildsPath: build
+
+      - name: Upload PokeNRO APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PokeNRO-Android-APK
+          path: build/Android/*.apk
+          retention-days: 14
