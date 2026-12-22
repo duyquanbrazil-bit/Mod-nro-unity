@@ -85,10 +85,65 @@ jobs:
           restore-keys: |
             Library-Android-2022.3.62f1-
 
+      - name: Setup Node.js 24 (for headless Unity Personal activation)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Auto-activate Unity Personal License (UNITY_EMAIL + UNITY_PASSWORD)
+        env:
+          EXISTING_UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_USERNAME: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${EXISTING_UNITY_LICENSE:-}" ]; then
+            echo "UNITY_LICENSE secret is already configured; skipping auto-activation."
+            exit 0
+          fi
+          if [ -z "${UNITY_USERNAME:-}" ] || [ -z "${UNITY_PASSWORD:-}" ]; then
+            echo "::error::Missing UNITY_EMAIL or UNITY_PASSWORD GitHub Actions secrets."
+            exit 1
+          fi
+
+          npx -y @rage-against-the-pixel/unity-cli activate-license -l personal
+
+          ULF_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/unity3d/Unity/Unity_lic.ulf"
+          if [ ! -s "$ULF_PATH" ]; then
+            ULF_PATH=$(find "$HOME" /usr/share/unity3d -maxdepth 5 -name "Unity_lic.ulf" 2>/dev/null | head -n 1 || true)
+          fi
+          if [ -z "${ULF_PATH:-}" ] || [ ! -s "$ULF_PATH" ]; then
+            echo "::error::Unity_lic.ulf was not generated after personal license activation."
+            exit 1
+          fi
+
+          python3 - "$ULF_PATH" << 'PYEOF'
+          import os, re, sys, uuid
+
+          ulf_path = sys.argv[1]
+          content = open(ulf_path, "r", encoding="utf-8", errors="ignore").read().strip()
+          if "<DeveloperData" not in content:
+              print("::error::Generated Unity_lic.ulf does not contain DeveloperData.")
+              sys.exit(1)
+
+          for line in content.splitlines():
+              s = line.strip()
+              if s:
+                  print(f"::add-mask::{s}")
+          m = re.search(r'<DeveloperData Value="([^"]+)"', content)
+          if m:
+              print(f"::add-mask::{m.group(1)}")
+
+          delim = f"UNITY_ULF_{uuid.uuid4().hex}"
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as envf:
+              envf.write(f"UNITY_LICENSE_AUTO<<{delim}\n{content}\n{delim}\n")
+          print("Successfully acquired Unity Personal license file.")
+          PYEOF
+
       - name: Build Android APK
         uses: game-ci/unity-builder@v4
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE || env.UNITY_LICENSE_AUTO }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
