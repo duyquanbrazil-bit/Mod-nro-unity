@@ -97,6 +97,7 @@ jobs:
           androidExportType: androidPackage
           buildName: PokeNRO
           buildsPath: build
+          allowDirtyBuild: true
 
       - name: Upload PokeNRO APK
         uses: actions/upload-artifact@v4
