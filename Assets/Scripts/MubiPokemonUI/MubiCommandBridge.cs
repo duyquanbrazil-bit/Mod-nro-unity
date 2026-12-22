@@ -126,5 +126,22 @@ namespace MubiPokemonUI
             OnToast?.Invoke(toastLabel ?? ("Lệnh: " + command));
             return false;
         }
+
+        public static void CloseLegacyNroPanel()
+        {
+            EnsureResolved();
+            try
+            {
+                if (_panelField != null)
+                {
+                    object panel = _panelField.GetValue(null);
+                    if (panel != null && _panelIsShow != null)
+                    {
+                        _panelIsShow.SetValue(panel, false);
+                    }
+                }
+            }
+            catch { }
+        }
     }
 }

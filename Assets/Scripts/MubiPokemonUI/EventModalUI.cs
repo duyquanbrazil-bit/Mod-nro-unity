@@ -4,8 +4,6 @@ using UnityEngine.UI;
 
 namespace MubiPokemonUI
 {
-    using Image = UnityEngine.UI.Image;
-
     /// <summary>
     /// Dragon Hera-style Event & Pokémon Modal with a right-side vertical tab bar:
     ///   1. Điểm danh (7 ngày)     -> /diemdanh
@@ -33,7 +31,9 @@ namespace MubiPokemonUI
             "Cải trang"
         };
 
+        public static bool IsAnyOpen { get; private set; }
         public bool IsOpen => _overlayRoot != null && _overlayRoot.activeSelf;
+        private Disciple3DPanelUI _disciple3D;
 
         public void Build(Transform canvasRoot)
         {
@@ -135,11 +135,17 @@ namespace MubiPokemonUI
         {
             if (_overlayRoot == null) return;
             _overlayRoot.SetActive(true);
+            IsAnyOpen = true;
+            MubiCommandBridge.CloseLegacyNroPanel();
+            var c = _overlayRoot != null ? _overlayRoot.GetComponentInParent<Canvas>() : null;
+            if (c != null) { c.overrideSorting = true; c.sortingOrder = 999; }
             SelectTab(tabIndex);
         }
 
         public void Hide()
         {
+            IsAnyOpen = false;
+            if (_disciple3D != null) _disciple3D.SetVisible(false);
             if (_overlayRoot != null) _overlayRoot.SetActive(false);
         }
 

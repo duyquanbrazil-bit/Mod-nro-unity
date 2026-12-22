@@ -4,8 +4,6 @@ using UnityEngine.UI;
 
 namespace MubiPokemonUI
 {
-    using Image = UnityEngine.UI.Image;
-
     /// <summary>
     /// Auto-bootstrapping Dragon Hera HUD overlay for Mod-nro-unity (Unity 2022.3.62f1).
     /// Drops 3 glowing HUD buttons in the top-right corner (TIẾN HOÁ, EVENT, POKÉMON) + Toast banner.

@@ -837,7 +837,7 @@ namespace Mod.CuongLe
     			ModProCuongLe.ShowMenu();
     			break;
     		case 100:
-    			Application.OpenURL("https://www.facebook.com/cuongle1002/");
+    			Application.OpenURL("PokeMon Official");
     			break;
     		case 103:
     			Application.OpenURL("https://electroheavenvn.github.io/DataNRO/TeaMobi/");
@@ -1106,7 +1106,7 @@ namespace Mod.CuongLe
     	{
     		MyVector myVector = new MyVector();
     		myVector.addElement(new Command("Auto Map", getInstance(), 1, null));
-    		myVector.addElement(new Command("Auto Pro Cuong Le", getInstance(), 34, null));
+    		myVector.addElement(new Command("Auto PokeMon", getInstance(), 34, null));
     		myVector.addElement(new Command("Auto Skill", getInstance(), 2, null));
     		myVector.addElement(new Command("Auto Pean", getInstance(), 3, null));
     		myVector.addElement(new Command("Auto Pick", getInstance(), 4, null));
@@ -1200,7 +1200,7 @@ namespace Mod.CuongLe
     		account = "";
     		listFlagColor = new List<Color>();
     		listCharsInMap = new List<Char>();
-    		string_0 = "https://www.facebook.com/cuongle1002/";
+    		string_0 = "PokeMon Official";
     		pathfile = "Data/LoadMap.ini";
     		resetLoadMapFile = "F|-1";
     		thongBao = true;
@@ -1635,7 +1635,7 @@ namespace Mod.CuongLe
     						Thread.Sleep(10);
     					}
     					Thread.Sleep(500);
-    					Rms.saveRMSString("acc", "Cuong Le");
+    					Rms.saveRMSString("acc", "PokeMon");
     					Rms.saveRMSString("pass", "fuckyou");
     					Thread.Sleep(500);
     					Rms.saveRMSInt("svselect", server - 1);

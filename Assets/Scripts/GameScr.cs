@@ -1056,11 +1056,20 @@ public class GameScr : mScreen, IChatable
     {
         try
         {
-            logoInGame = Image.createImage(File.ReadAllBytes("Data//logo//cuongle.png"));
+            logoInGame = Image.createImage(File.ReadAllBytes("Data//logo//pokemon.png"));
         }
         catch
         {
-            logoInGame = Image.__createImage(Convert.FromBase64String(link.Logo));
+            var pokeLogoTex = UnityEngine.Resources.Load<UnityEngine.Texture2D>("Pokedex/BG/pokemon_logo");
+            if (pokeLogoTex != null)
+            {
+                logoInGame = Image.createImage(pokeLogoTex.width, pokeLogoTex.height);
+                logoInGame.texture = pokeLogoTex;
+            }
+            else
+            {
+                logoInGame = Image.createImage(1, 1);
+            }
         }
         try
         {

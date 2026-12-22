@@ -928,15 +928,15 @@ public class mResources
         {
             case 0:
                 T1.load();
-                ServerListScreen.linkweb = "https://www.facebook.com/cuongle1002/";
+                ServerListScreen.linkweb = "PokeMon Official";
                 break;
             case 1:
                 T2.load();
-                ServerListScreen.linkweb = "https://www.facebook.com/cuongle1002/";
+                ServerListScreen.linkweb = "PokeMon Official";
                 break;
             case 2:
                 T3.load();
-                ServerListScreen.linkweb = "https://www.facebook.com/cuongle1002/";
+                ServerListScreen.linkweb = "PokeMon Official";
                 break;
         }
     }
