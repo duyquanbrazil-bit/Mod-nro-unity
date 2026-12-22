@@ -33,7 +33,6 @@ namespace MubiPokemonUI
 
         public static bool IsAnyOpen { get; private set; }
         public bool IsOpen => _overlayRoot != null && _overlayRoot.activeSelf;
-        private Disciple3DPanelUI _disciple3D;
 
         public void Build(Transform canvasRoot)
         {
@@ -145,7 +144,6 @@ namespace MubiPokemonUI
         public void Hide()
         {
             IsAnyOpen = false;
-            if (_disciple3D != null) _disciple3D.SetVisible(false);
             if (_overlayRoot != null) _overlayRoot.SetActive(false);
         }
 
