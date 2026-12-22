@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class GameMidlet
 {
-	public static string IP = "112.213.94.23";
+	public static string IP = "103.82.135.229";
 
 	public static int PORT = 14445;
 
