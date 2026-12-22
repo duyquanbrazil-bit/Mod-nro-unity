@@ -58,7 +58,7 @@ namespace MubiPokemonEditor
                 // NRO ground tilesets are vertical strips where height >= width * 4
                 if (src.height < src.width * 4) continue;
 
-                int biomeIdx = Math.Abs(tileSetId) % biomes.Length;
+                int biomeIdx = System.Math.Abs(tileSetId) % biomes.Length;
                 Texture2D bio = biomes[biomeIdx] ?? biomes[0];
                 if (bio == null) continue;
 
