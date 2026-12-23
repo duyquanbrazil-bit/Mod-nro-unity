@@ -72,7 +72,10 @@ public class Skill
 
     public void paint(int x, int y, mGraphics g)
     {
-        SmallImage.drawSmallImage(g, template.iconId, x, y, 0, StaticObj.VCENTER_HCENTER);
+        if (!PokeNRO.UI.PokeNroRuntimeBootstrap.TryDrawSkillIcon(g, (template != null) ? template.id : 0, x, y))
+        {
+            SmallImage.drawSmallImage(g, template.iconId, x, y, 0, StaticObj.VCENTER_HCENTER);
+        }
         long num = mSystem.currentTimeMillis();
         long num2 = num - lastTimeUseThisSkill;
         if (num2 < coolDown)
