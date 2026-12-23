@@ -1,0 +1,372 @@
+{
+  "version": "1.0",
+  "rules": {
+    "removeOldDetu": true,
+    "allowPorataFusion": true,
+    "maxPetLevel": 100,
+    "replaceNroEquipment": true,
+    "replacePorata": true,
+    "replaceCapsule": true,
+    "keepAllOtherNroItems": true
+  },
+  "eggTiers": [
+    {
+      "tier": "COMMON",
+      "itemId": 3950,
+      "name": "Trứng Pokémon Thường",
+      "rate": 55,
+      "statMult": 1,
+      "dailyLimit": 50
+    },
+    {
+      "tier": "RARE",
+      "itemId": 3951,
+      "name": "Trứng Pokémon Hiếm",
+      "rate": 25,
+      "statMult": 1.25,
+      "dailyLimit": 25
+    },
+    {
+      "tier": "EPIC",
+      "itemId": 3952,
+      "name": "Trứng Pokémon Sử Thi",
+      "rate": 12,
+      "statMult": 1.6,
+      "dailyLimit": 10
+    },
+    {
+      "tier": "LEGEND",
+      "itemId": 3953,
+      "name": "Trứng Thần Thú",
+      "rate": 6,
+      "statMult": 2.1,
+      "dailyLimit": 5
+    },
+    {
+      "tier": "JDGM",
+      "itemId": 3954,
+      "name": "Trứng Cộng Hưởng (JDGM)",
+      "rate": 2,
+      "statMult": 2.8,
+      "dailyLimit": 2
+    }
+  ],
+  "bossDrops": [
+    {
+      "boss": "Fide / Boss Liên Minh",
+      "map": "Liên Minh Arena",
+      "eggId": 3951,
+      "dropRate": 35,
+      "qty": 1,
+      "pity": 10
+    },
+    {
+      "boss": "Broly / Boss Hỏa Giới",
+      "map": "Hỏa Giới Arena",
+      "eggId": 3952,
+      "dropRate": 25,
+      "qty": 1,
+      "pity": 15
+    },
+    {
+      "boss": "Cell / Boss Băng Lôi",
+      "map": "Băng Lôi Arena",
+      "eggId": 3952,
+      "dropRate": 22,
+      "qty": 1,
+      "pity": 15
+    },
+    {
+      "boss": "Mabu / Boss Hư Không",
+      "map": "Hư Không Arena",
+      "eggId": 3953,
+      "dropRate": 15,
+      "qty": 1,
+      "pity": 25
+    },
+    {
+      "boss": "Arceus World Boss",
+      "map": "Đấu Trường Tối Thượng",
+      "eggId": 3954,
+      "dropRate": 8,
+      "qty": 1,
+      "pity": 40
+    },
+    {
+      "boss": "Siêu Boss Sự Kiện",
+      "map": "Map Sự Kiện",
+      "eggId": 3953,
+      "dropRate": 30,
+      "qty": 2,
+      "pity": 12
+    }
+  ],
+  "pets": [
+    {
+      "name": "Ash Pikachu",
+      "tier": "RARE",
+      "role": "Speed / Single",
+      "hp": 3200,
+      "ki": 1800,
+      "atk": 420,
+      "def": 150,
+      "crit": 18,
+      "growth": 6,
+      "weight": 25
+    },
+    {
+      "name": "Charizard Mega X",
+      "tier": "EPIC",
+      "role": "Bruiser DPS",
+      "hp": 4800,
+      "ki": 2000,
+      "atk": 560,
+      "def": 240,
+      "crit": 15,
+      "growth": 7,
+      "weight": 16
+    },
+    {
+      "name": "Greninja Ash",
+      "tier": "EPIC",
+      "role": "Assassin",
+      "hp": 3900,
+      "ki": 2200,
+      "atk": 610,
+      "def": 190,
+      "crit": 24,
+      "growth": 7,
+      "weight": 16
+    },
+    {
+      "name": "Lucario Mega",
+      "tier": "RARE",
+      "role": "Fighter",
+      "hp": 4100,
+      "ki": 1900,
+      "atk": 490,
+      "def": 220,
+      "crit": 16,
+      "growth": 6,
+      "weight": 22
+    },
+    {
+      "name": "Celebi",
+      "tier": "EPIC",
+      "role": "Pure Support",
+      "hp": 4600,
+      "ki": 3200,
+      "atk": 320,
+      "def": 280,
+      "crit": 10,
+      "growth": 7,
+      "weight": 14
+    },
+    {
+      "name": "Primal Groudon",
+      "tier": "LEGEND",
+      "role": "Tank / CC",
+      "hp": 9200,
+      "ki": 2600,
+      "atk": 690,
+      "def": 480,
+      "crit": 12,
+      "growth": 9,
+      "weight": 8
+    },
+    {
+      "name": "Mega Rayquaza",
+      "tier": "LEGEND",
+      "role": "Pure DPS",
+      "hp": 7200,
+      "ki": 3000,
+      "atk": 980,
+      "def": 310,
+      "crit": 25,
+      "growth": 9,
+      "weight": 8
+    },
+    {
+      "name": "White Kyurem",
+      "tier": "JDGM",
+      "role": "AOE SP.ATK",
+      "hp": 8400,
+      "ki": 4200,
+      "atk": 1050,
+      "def": 350,
+      "crit": 22,
+      "growth": 10,
+      "weight": 4
+    },
+    {
+      "name": "Black Kyurem",
+      "tier": "JDGM",
+      "role": "DPS / CC",
+      "hp": 8600,
+      "ki": 3800,
+      "atk": 1080,
+      "def": 370,
+      "crit": 20,
+      "growth": 10,
+      "weight": 4
+    },
+    {
+      "name": "Zygarde 100%",
+      "tier": "JDGM",
+      "role": "Bruiser Tank",
+      "hp": 11200,
+      "ki": 3500,
+      "atk": 880,
+      "def": 520,
+      "crit": 14,
+      "growth": 10,
+      "weight": 3
+    },
+    {
+      "name": "Zacian Vua Kiếm",
+      "tier": "JDGM",
+      "role": "Hyper Carry",
+      "hp": 8200,
+      "ki": 3600,
+      "atk": 1150,
+      "def": 360,
+      "crit": 28,
+      "growth": 10,
+      "weight": 3
+    },
+    {
+      "name": "Arceus Sáng Thế",
+      "tier": "JDGM",
+      "role": "All-Round God",
+      "hp": 12000,
+      "ki": 5000,
+      "atk": 1200,
+      "def": 500,
+      "crit": 24,
+      "growth": 11,
+      "weight": 1
+    }
+  ],
+  "bossSets": [
+    {
+      "name": "Thunder Set",
+      "iconStart": 29900,
+      "hp": 18,
+      "atk": 24,
+      "def": 10,
+      "bonus": "+20% Tốc đánh & Choáng"
+    },
+    {
+      "name": "Ho-Oh Set",
+      "iconStart": 29905,
+      "hp": 30,
+      "atk": 16,
+      "def": 20,
+      "bonus": "Hồi sinh 1 lần 35% HP"
+    },
+    {
+      "name": "Mars Set",
+      "iconStart": 29910,
+      "hp": 20,
+      "atk": 28,
+      "def": 12,
+      "bonus": "+25% Sát thương Chí mạng"
+    },
+    {
+      "name": "Platinum Set",
+      "iconStart": 29915,
+      "hp": 24,
+      "atk": 20,
+      "def": 24,
+      "bonus": "Kháng hiệu ứng +20%"
+    },
+    {
+      "name": "Starlight Set",
+      "iconStart": 29920,
+      "hp": 22,
+      "atk": 26,
+      "def": 14,
+      "bonus": "+18% Sát thương kỹ năng"
+    },
+    {
+      "name": "Dojyaan Set",
+      "iconStart": 29925,
+      "hp": 26,
+      "atk": 22,
+      "def": 22,
+      "bonus": "Phản đòn 12% sát thương"
+    },
+    {
+      "name": "Moon Set",
+      "iconStart": 29930,
+      "hp": 25,
+      "atk": 18,
+      "def": 18,
+      "bonus": "Hút HP +10%"
+    },
+    {
+      "name": "Sun Set",
+      "iconStart": 29935,
+      "hp": 22,
+      "atk": 30,
+      "def": 12,
+      "bonus": "Thiêu đốt 4% HP/giây"
+    }
+  ],
+  "sampleNpcs": [
+    {
+      "id": 0,
+      "file": "0016_HT_NPC_DaMuBuoShi.glb",
+      "group": "NPC_Original",
+      "role": "Giáo Sư / Mở Khóa Pet"
+    },
+    {
+      "id": 1,
+      "file": "0024_HT_NPC_HuShiQiaoYi.glb",
+      "group": "NPC_Original",
+      "role": "Trung Tâm Hồi Máu"
+    },
+    {
+      "id": 2,
+      "file": "0042_HT_NPC_ShouHuoYuan.glb",
+      "group": "NPC_Original",
+      "role": "PokéMart / Shop Vật Phẩm"
+    },
+    {
+      "id": 3,
+      "file": "0013_HT_NPC_ChiRi.glb",
+      "group": "NPC_Original",
+      "role": "Red / Đấu Trường PVP"
+    },
+    {
+      "id": 4,
+      "file": "0086_HT_ZJ_Du.glb",
+      "group": "Trainer_ZJ",
+      "role": "Lance / Hội Quán Rồng"
+    },
+    {
+      "id": 5,
+      "file": "0162_HT_ZJ_ZhuLan.glb",
+      "group": "Trainer_ZJ",
+      "role": "Cynthia / Đổi Trứng Boss"
+    },
+    {
+      "id": 6,
+      "file": "0084_HT_ZJ_DaWu.glb",
+      "group": "Trainer_ZJ",
+      "role": "Steven / Rèn Trang Bị Boss"
+    },
+    {
+      "id": 7,
+      "file": "0165_HT_ZhenYing_ChiHong_SK.glb",
+      "group": "Faction_Boss",
+      "role": "Phe Đỏ / Raid World Boss"
+    },
+    {
+      "id": 8,
+      "file": "0166_HT_ZhenYing_BanMu_SK.glb",
+      "group": "Faction_Boss",
+      "role": "Giovanni / Nhiệm Vụ Bóng Tối"
+    }
+  ]
+}
