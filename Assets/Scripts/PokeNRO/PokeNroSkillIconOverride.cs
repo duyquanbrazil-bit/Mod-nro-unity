@@ -10,7 +10,7 @@ namespace PokeNRO.UI
     public class PokeNroSkillIconOverride : MonoBehaviour
     {
         public static PokeNroSkillIconOverride Instance { get; private set; }
-        private readonly Dictionary<int, Sprite> _cache = new Dictionary<int, Sprite>();
+        private readonly Dictionary<int, UnityEngine.Sprite> _cache = new Dictionary<int, UnityEngine.Sprite>();
 
         private void Awake()
         {
@@ -23,13 +23,13 @@ namespace PokeNRO.UI
         private void PreloadAll()
         {
             _cache.Clear();
-            Sprite[] loaded = Resources.LoadAll<Sprite>("UI/NROSkills");
+            UnityEngine.Sprite[] loaded = Resources.LoadAll<UnityEngine.Sprite>("UI/NROSkills");
             for (int i = 0; i < loaded.Length; i++)
                 _cache[i] = loaded[i];
             Debug.Log($"[PokeNroSkillIconOverride] Preloaded {_cache.Count} skill icon sprites.");
         }
 
-        public Sprite GetSkillIcon(int skillTemplateId)
+        public UnityEngine.Sprite GetSkillIcon(int skillTemplateId)
         {
             if (_cache.Count == 0) return null;
             if (_cache.TryGetValue(skillTemplateId, out var s)) return s;
