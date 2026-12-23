@@ -71,6 +71,10 @@ namespace MubiPokemonUI
             EnsureResolved();
             try
             {
+                if (GameCanvas.currentScreen == null || GameScr.instance == null || GameCanvas.currentScreen != GameScr.instance)
+                    return false;
+                if (GameCanvas.isLoading || Char.myCharz() == null)
+                    return false;
                 if (_gameScrStarted != null)
                 {
                     bool started = (bool)_gameScrStarted.GetValue(null);
@@ -86,12 +90,12 @@ namespace MubiPokemonUI
                     object pObj = _panelField.GetValue(null);
                     if (pObj != null && (bool)_panelIsShow.GetValue(pObj)) return false;
                 }
+                return true;
             }
             catch
             {
-                // Fallback: stay visible in Editor preview
+                return false;
             }
-            return true;
         }
 
         public static bool Send(string command, string toastLabel = null) => SendCommand(command, toastLabel);

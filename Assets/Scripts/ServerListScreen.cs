@@ -659,6 +659,11 @@ public class ServerListScreen : mScreen, IActionListener
 
 	public static void loadIP()
 	{
+		getServerList(linkDefault);
+		return;
+	}
+	private static void loadIP_UnusedLegacy()
+	{
 		sbyte[] array = Rms.loadRMS("NRlink2");
 		if (array == null)
 		{

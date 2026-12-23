@@ -81,6 +81,7 @@ namespace PokeNRO.UI
             gameObject.AddComponent<GraphicRaycaster>();
 
             BuildHudButton(transform);
+            if (_hudBtnObj != null) _hudBtnObj.SetActive(false);
             BuildPet7TabModal(transform);
         }
 

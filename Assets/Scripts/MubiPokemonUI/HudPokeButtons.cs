@@ -45,6 +45,7 @@ namespace MubiPokemonUI
             gameObject.AddComponent<GraphicRaycaster>();
 
             BuildHudBar(transform);
+            if (_hudBar != null) _hudBar.SetActive(false);
             BuildToast(transform);
 
             _modal = gameObject.AddComponent<EventModalUI>();

@@ -588,27 +588,14 @@ public class TField : IActionListener
 
 	public void paintInputTf(mGraphics g, bool iss, int x, int y, int w, int h, int xText, int yText, string text, string info)
 	{
+		int boxH = (h > 20) ? h : 27;
+		// Outer border
+		g.setColor(iss ? 0x0EA5E9 : 0x64748B);
+		g.fillRect(x, y, w, boxH);
+		// Inner crisp light fill so dark text is clearly readable
+		g.setColor(iss ? 0xFFFFFF : 0xF1F5F9);
+		g.fillRect(x + 2, y + 2, w - 4, boxH - 4);
 		g.setColor(0);
-		if (iss)
-		{
-			g.drawRegion(imgTf, 0, 81, 29, 27, 0, x, y, 0);
-			g.drawRegion(imgTf, 0, 135, 29, 27, 0, x + w - 29, y, 0);
-			g.drawRegion(imgTf, 0, 108, 29, 27, 0, x + w - 58, y, 0);
-			for (int i = 0; i < (w - 58) / 29; i++)
-			{
-				g.drawRegion(imgTf, 0, 108, 29, 27, 0, x + 29 + i * 29, y, 0);
-			}
-		}
-		else
-		{
-			g.drawRegion(imgTf, 0, 0, 29, 27, 0, x, y, 0);
-			g.drawRegion(imgTf, 0, 54, 29, 27, 0, x + w - 29, y, 0);
-			g.drawRegion(imgTf, 0, 27, 29, 27, 0, x + w - 58, y, 0);
-			for (int j = 0; j < (w - 58) / 29; j++)
-			{
-				g.drawRegion(imgTf, 0, 27, 29, 27, 0, x + 29 + j * 29, y, 0);
-			}
-		}
 		g.setClip(x + 3, y + 1, w - 4, h);
 		if (text != null && !text.Equals(string.Empty))
 		{
