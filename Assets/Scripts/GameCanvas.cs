@@ -668,7 +668,7 @@ public class GameCanvas : IActionListener
 					currentScreen.update();
 				}
 				debug("F", 0);
-				if (!panel.isShow && ChatPopup.serverChatPopUp == null)
+				if (!panel.isShow && ChatPopup.serverChatPopUp == null && !Char.isLoadingMap)
 				{
 					currentScreen.updateKey();
 				}
@@ -2158,6 +2158,10 @@ public class GameCanvas : IActionListener
 		g.drawImage(DoHoa.imgLogo, w / 2, h / 2 - 24, StaticObj.BOTTOM_HCENTER);
 		paintShukiren(hw, h / 2 + 24, g);
 		mFont.tahoma_7b_white.drawString(g, mResources.PLEASEWAIT + ((LoginScr.timeLogin <= 0) ? empty : (" " + LoginScr.timeLogin + "s")), w / 2, h / 2, 2);
+		if (!string.IsNullOrEmpty(Session_ME.lastNetStatus))
+		{
+			mFont.tahoma_7_yellow.drawString(g, Session_ME.lastNetStatus, w / 2, h / 2 + 44, 2);
+		}
 	}
 
 	public void paint(mGraphics gx)

@@ -212,15 +212,19 @@ public class Session_ME : ISession
 						array[i] = readKey(array[i]);
 					}
 				}
+				lastNetStatus = "cmd=" + b + " len=" + num;
 				return new Message(b, array);
 			}
 			catch (Exception ex)
 			{
+				lastNetStatus = "readErr: " + ex.GetType().Name + ": " + ex.Message;
 				Debug.Log(ex.StackTrace.ToString());
 			}
 			return null;
 		}
 	}
+
+	public static string lastNetStatus = string.Empty;
 
 	protected static Session_ME instance = new Session_ME();
 
@@ -496,6 +500,7 @@ public class Session_ME : ISession
 			}
 			catch (Exception ex)
 			{
+				lastNetStatus = "msgErr cmd=" + message.command + ": " + ex.GetType().Name;
 				Debug.LogError("[Session_ME] onMessage error cmd=" + message.command + ": " + ex);
 			}
 			finally
