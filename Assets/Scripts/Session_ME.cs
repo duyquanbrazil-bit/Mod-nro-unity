@@ -167,6 +167,7 @@ public class Session_ME : ISession
 					array[i] = readKey(array[i]);
 				}
 			}
+			lastNetStatus = "cmd2=" + cmd + " len=" + num4;
 			return new Message(cmd, array);
 		}
 

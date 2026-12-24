@@ -614,14 +614,16 @@ public class Controller : IMessageHandler
 				sbyte[] data4 = new sbyte[1] { GameScr.vcData };
 				Rms.saveRMS("NRdataVersion", data4);
 				LoginScr.isUpdateData = false;
+				Session_ME.lastNetStatus = "D87:" + GameScr.vcData + "/" + GameScr.vsData + " M:" + GameScr.vcMap + "/" + GameScr.vsMap + " S:" + GameScr.vcSkill + "/" + GameScr.vsSkill + " I:" + GameScr.vcItem + "/" + GameScr.vsItem;
 				if (GameScr.vsData == GameScr.vcData && GameScr.vsMap == GameScr.vcMap && GameScr.vsSkill == GameScr.vcSkill && GameScr.vsItem == GameScr.vcItem)
 				{
 					Res.outz(GameScr.vsData + "," + GameScr.vsMap + "," + GameScr.vsSkill + "," + GameScr.vsItem);
-					GameScr.gI().readDart();
-					GameScr.gI().readEfect();
-					GameScr.gI().readArrow();
-					GameScr.gI().readSkill();
+					try { GameScr.gI().readDart(); } catch (Exception) { }
+					try { GameScr.gI().readEfect(); } catch (Exception) { }
+					try { GameScr.gI().readArrow(); } catch (Exception) { }
+					try { GameScr.gI().readSkill(); } catch (Exception) { }
 					Service.gI().clientOk();
+					Session_ME.lastNetStatus = "clientOk(-87) sent!";
 					return;
 				}
 				break;
