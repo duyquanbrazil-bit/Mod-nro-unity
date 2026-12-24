@@ -5192,12 +5192,13 @@ public class Controller : IMessageHandler
 				{
 					if (!GameScr.isLoadAllData)
 					{
-						GameScr.gI().readDart();
-						GameScr.gI().readEfect();
-						GameScr.gI().readArrow();
-						GameScr.gI().readSkill();
+						try { GameScr.gI().readDart(); } catch (Exception) { }
+						try { GameScr.gI().readEfect(); } catch (Exception) { }
+						try { GameScr.gI().readArrow(); } catch (Exception) { }
+						try { GameScr.gI().readSkill(); } catch (Exception) { }
 					}
 					Service.gI().clientOk();
+					Session_ME.lastNetStatus = "clientOk(4) sent!";
 				}
 				sbyte b4 = msg.reader().readByte();
 				Res.outz("CAPTION LENT= " + b4);
@@ -5220,13 +5221,15 @@ public class Controller : IMessageHandler
 				sbyte[] data4 = new sbyte[1] { GameScr.vcMap };
 				Rms.saveRMS("NRmapVersion", data4);
 				LoginScr.isUpdateMap = false;
+				Session_ME.lastNetStatus = "M:" + GameScr.vcMap + "/" + GameScr.vsMap + " D:" + GameScr.vcData + "/" + GameScr.vsData + " S:" + GameScr.vcSkill + "/" + GameScr.vsSkill + " I:" + GameScr.vcItem + "/" + GameScr.vsItem;
 				if (GameScr.vsData == GameScr.vcData && GameScr.vsMap == GameScr.vcMap && GameScr.vsSkill == GameScr.vcSkill && GameScr.vsItem == GameScr.vcItem)
 				{
-					GameScr.gI().readDart();
-					GameScr.gI().readEfect();
-					GameScr.gI().readArrow();
-					GameScr.gI().readSkill();
+					try { GameScr.gI().readDart(); } catch (Exception) { }
+					try { GameScr.gI().readEfect(); } catch (Exception) { }
+					try { GameScr.gI().readArrow(); } catch (Exception) { }
+					try { GameScr.gI().readSkill(); } catch (Exception) { }
 					Service.gI().clientOk();
+					Session_ME.lastNetStatus = "clientOk(6) sent!";
 				}
 				break;
 			}
@@ -5242,13 +5245,15 @@ public class Controller : IMessageHandler
 				sbyte[] data2 = new sbyte[1] { GameScr.vcSkill };
 				Rms.saveRMS("NRskillVersion", data2);
 				LoginScr.isUpdateSkill = false;
+				Session_ME.lastNetStatus = "S:" + GameScr.vcSkill + "/" + GameScr.vsSkill + " D:" + GameScr.vcData + "/" + GameScr.vsData + " M:" + GameScr.vcMap + "/" + GameScr.vsMap + " I:" + GameScr.vcItem + "/" + GameScr.vsItem;
 				if (GameScr.vsData == GameScr.vcData && GameScr.vsMap == GameScr.vcMap && GameScr.vsSkill == GameScr.vcSkill && GameScr.vsItem == GameScr.vcItem)
 				{
-					GameScr.gI().readDart();
-					GameScr.gI().readEfect();
-					GameScr.gI().readArrow();
-					GameScr.gI().readSkill();
+					try { GameScr.gI().readDart(); } catch (Exception) { }
+					try { GameScr.gI().readEfect(); } catch (Exception) { }
+					try { GameScr.gI().readArrow(); } catch (Exception) { }
+					try { GameScr.gI().readSkill(); } catch (Exception) { }
 					Service.gI().clientOk();
+					Session_ME.lastNetStatus = "clientOk(7) sent!";
 				}
 				break;
 			}
@@ -6153,13 +6158,15 @@ public class Controller : IMessageHandler
 					sbyte[] data4 = new sbyte[1] { GameScr.vcItem };
 					Rms.saveRMS("NRitemVersion", data4);
 					LoginScr.isUpdateItem = false;
+					Session_ME.lastNetStatus = "D:" + GameScr.vcData + "/" + GameScr.vsData + " M:" + GameScr.vcMap + "/" + GameScr.vsMap + " S:" + GameScr.vcSkill + "/" + GameScr.vsSkill + " I:" + GameScr.vcItem + "/" + GameScr.vsItem;
 					if (GameScr.vsData == GameScr.vcData && GameScr.vsMap == GameScr.vcMap && GameScr.vsSkill == GameScr.vcSkill && GameScr.vsItem == GameScr.vcItem)
 					{
-						GameScr.gI().readDart();
-						GameScr.gI().readEfect();
-						GameScr.gI().readArrow();
-						GameScr.gI().readSkill();
+						try { GameScr.gI().readDart(); } catch (Exception) { }
+						try { GameScr.gI().readEfect(); } catch (Exception) { }
+						try { GameScr.gI().readArrow(); } catch (Exception) { }
+						try { GameScr.gI().readSkill(); } catch (Exception) { }
 						Service.gI().clientOk();
+						Session_ME.lastNetStatus = "clientOk sent!";
 					}
 				}
 			}
@@ -6177,6 +6184,7 @@ public class Controller : IMessageHandler
 		}
 		catch (Exception ex)
 		{
+			Session_ME.lastNetStatus = "itemErr t=" + type + ": " + ex.GetType().Name;
 			ex.ToString();
 		}
 	}
