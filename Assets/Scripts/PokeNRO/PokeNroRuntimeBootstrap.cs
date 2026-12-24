@@ -53,45 +53,65 @@ namespace PokeNRO.UI
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoInit()
         {
-            if (Instance != null) return;
-            GameObject root = new GameObject("PokeNRO_RuntimeRoot");
-            DontDestroyOnLoad(root);
+            try
+            {
+                if (Instance != null) return;
+                GameObject root = new GameObject("PokeNRO_RuntimeRoot");
+                DontDestroyOnLoad(root);
 
-            root.AddComponent<PokeNroConfigLoader>();
-            root.AddComponent<PokeEggDetuSystem>();
-            root.AddComponent<PokeNpcTrainerManager>();
-            root.AddComponent<PokeNroSkillIconOverride>();
-            Instance = root.AddComponent<PokeNroRuntimeBootstrap>();
+                root.AddComponent<PokeNroConfigLoader>();
+                root.AddComponent<PokeEggDetuSystem>();
+                root.AddComponent<PokeNpcTrainerManager>();
+                root.AddComponent<PokeNroSkillIconOverride>();
+                Instance = root.AddComponent<PokeNroRuntimeBootstrap>();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[PokeNRO] AutoInit error: " + ex.Message);
+            }
         }
 
         private void Awake()
         {
-            if (Instance != null && Instance != this) { Destroy(gameObject); return; }
-            Instance = this;
+            try
+            {
+                if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+                Instance = this;
 
-            Canvas canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 960;
+                Canvas canvas = gameObject.AddComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 960;
 
-            CanvasScaler scaler = gameObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280f, 720f);
-            scaler.matchWidthOrHeight = 0.5f;
+                CanvasScaler scaler = gameObject.AddComponent<CanvasScaler>();
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1280f, 720f);
+                scaler.matchWidthOrHeight = 0.5f;
 
-            gameObject.AddComponent<GraphicRaycaster>();
+                gameObject.AddComponent<GraphicRaycaster>();
 
-            BuildHudButton(transform);
-            if (_hudBtnObj != null) _hudBtnObj.SetActive(false);
-            BuildPet7TabModal(transform);
+                BuildHudButton(transform);
+                if (_hudBtnObj != null) _hudBtnObj.SetActive(false);
+                BuildPet7TabModal(transform);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[PokeNRO] Awake error: " + ex.Message);
+            }
         }
 
         private void Update()
         {
-            if (_hudBtnObj != null)
+            try
             {
-                bool show = MubiCommandBridge.ShouldShowHud() && (_petModalObj == null || !_petModalObj.activeSelf);
-                if (_hudBtnObj.activeSelf != show)
-                    _hudBtnObj.SetActive(show);
+                if (_hudBtnObj != null)
+                {
+                    bool show = MubiCommandBridge.ShouldShowHud() && (_petModalObj == null || !_petModalObj.activeSelf);
+                    if (_hudBtnObj.activeSelf != show)
+                        _hudBtnObj.SetActive(show);
+                }
+            }
+            catch
+            {
             }
         }
 
@@ -281,29 +301,36 @@ namespace PokeNRO.UI
         /// </summary>
         public static bool TryDrawSkillIcon(mGraphics g, int skillTemplateId, int x, int y)
         {
-            if (!_skillIconsLoaded)
+            try
             {
-                _skillIconsLoaded = true;
-                Texture2D[] textures = Resources.LoadAll<Texture2D>("UI/NROSkills");
-                if (textures != null && textures.Length > 0)
+                if (!_skillIconsLoaded)
                 {
-                    Array.Sort(textures, (a, b) => string.CompareOrdinal(a.name, b.name));
-                    _skillIconImages = new Image[textures.Length];
-                    for (int i = 0; i < textures.Length; i++)
-                        _skillIconImages[i] = WrapTexture(textures[i]);
+                    _skillIconsLoaded = true;
+                    Texture2D[] textures = Resources.LoadAll<Texture2D>("UI/NROSkills");
+                    if (textures != null && textures.Length > 0)
+                    {
+                        Array.Sort(textures, (a, b) => string.CompareOrdinal(a.name, b.name));
+                        _skillIconImages = new Image[textures.Length];
+                        for (int i = 0; i < textures.Length; i++)
+                            _skillIconImages[i] = WrapTexture(textures[i]);
+                    }
                 }
+
+                if (_skillIconImages == null || _skillIconImages.Length == 0)
+                    return false;
+
+                int idx = Mathf.Abs(skillTemplateId) % _skillIconImages.Length;
+                Image icon = _skillIconImages[idx];
+                if (icon == null || icon.texture == null)
+                    return false;
+
+                g.drawImageScale(icon, x - 11, y - 11, 22, 22, 0);
+                return true;
             }
-
-            if (_skillIconImages == null || _skillIconImages.Length == 0)
+            catch
+            {
                 return false;
-
-            int idx = Mathf.Abs(skillTemplateId) % _skillIconImages.Length;
-            Image icon = _skillIconImages[idx];
-            if (icon == null || icon.texture == null)
-                return false;
-
-            g.drawImageScale(icon, x - 11, y - 11, 22, 22, 0);
-            return true;
+            }
         }
 
         /// <summary>
@@ -311,41 +338,48 @@ namespace PokeNRO.UI
         /// </summary>
         public static bool TryDrawNpcTrainer(mGraphics g, int npcTemplateId, int cx, int cy, int cdir)
         {
-            if (PokeNpcTrainerManager.Instance == null || PokeNpcTrainerManager.Instance.TotalTrainers == 0)
-                return false;
-
-            if (_npcTrainerMissing.Contains(npcTemplateId))
-                return false;
-
-            if (!_npcTrainerImageCache.TryGetValue(npcTemplateId, out Image img))
+            try
             {
-                var entry = PokeNpcTrainerManager.Instance.GetTrainerForNroNpc(npcTemplateId);
-                if (entry == null || string.IsNullOrEmpty(entry.stem))
-                {
-                    _npcTrainerMissing.Add(npcTemplateId);
+                if (PokeNpcTrainerManager.Instance == null || PokeNpcTrainerManager.Instance.TotalTrainers == 0)
                     return false;
+
+                if (_npcTrainerMissing.Contains(npcTemplateId))
+                    return false;
+
+                if (!_npcTrainerImageCache.TryGetValue(npcTemplateId, out Image img))
+                {
+                    var entry = PokeNpcTrainerManager.Instance.GetTrainerForNroNpc(npcTemplateId);
+                    if (entry == null || string.IsNullOrEmpty(entry.stem))
+                    {
+                        _npcTrainerMissing.Add(npcTemplateId);
+                        return false;
+                    }
+
+                    // Resolve StreamingAssets/NPCs/<file>.glb path for 3D Trainer reference
+                    _ = PokeNpcTrainerManager.Instance.GetLocalGlbPath(npcTemplateId);
+
+                    Texture2D tex = Resources.Load<Texture2D>("NPCs/Previews/" + entry.stem);
+                    if (tex == null)
+                    {
+                        _npcTrainerMissing.Add(npcTemplateId);
+                        return false;
+                    }
+
+                    img = WrapTexture(tex);
+                    _npcTrainerImageCache[npcTemplateId] = img;
                 }
 
-                // Resolve StreamingAssets/NPCs/<file>.glb path for 3D Trainer reference
-                _ = PokeNpcTrainerManager.Instance.GetLocalGlbPath(npcTemplateId);
-
-                Texture2D tex = Resources.Load<Texture2D>("NPCs/Previews/" + entry.stem);
-                if (tex == null)
-                {
-                    _npcTrainerMissing.Add(npcTemplateId);
+                if (img == null || img.texture == null)
                     return false;
-                }
 
-                img = WrapTexture(tex);
-                _npcTrainerImageCache[npcTemplateId] = img;
+                int transform = (cdir == 1) ? 0 : 2;
+                g.drawImageScale(img, cx - 24, cy - 56, 48, 56, transform);
+                return true;
             }
-
-            if (img == null || img.texture == null)
+            catch
+            {
                 return false;
-
-            int transform = (cdir == 1) ? 0 : 2;
-            g.drawImageScale(img, cx - 24, cy - 56, 48, 56, transform);
-            return true;
+            }
         }
     }
 }

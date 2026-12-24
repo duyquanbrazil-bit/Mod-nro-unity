@@ -490,8 +490,21 @@ public class Session_ME : ISession
 				recieveMsg.removeElementAt(0);
 				break;
 			}
-			messageHandler.onMessage(message);
-			recieveMsg.removeElementAt(0);
+			try
+			{
+				messageHandler.onMessage(message);
+			}
+			catch (Exception ex)
+			{
+				Debug.LogError("[Session_ME] onMessage error cmd=" + message.command + ": " + ex);
+			}
+			finally
+			{
+				if (recieveMsg.size() > 0)
+				{
+					recieveMsg.removeElementAt(0);
+				}
+			}
 		}
 	}
 
