@@ -154,7 +154,7 @@ public class Session_ME : ISession
 			int num3 = readKey(dis.ReadSByte()) + 128;
 			int num4 = (num3 * 256 + num2) * 256 + num;
 			sbyte[] array = new sbyte[num4];
-			byte[] src = dis.ReadBytes(num4);
+			byte[] src = ReadFully(dis, num4);
 			//Buffer.BlockCopy(src, 0, array, 0, num4);
 			array = ArrayCast.cast(src);
 			recvByteCount += 5 + num4;
@@ -194,12 +194,12 @@ public class Session_ME : ISession
 				{
 					sbyte b4 = dis.ReadSByte();
 					sbyte b5 = dis.ReadSByte();
-					num = (b4 & 0xFF00) | (b5 & 0xFF);
+					num = ((b4 & 0xFF) << 8) | (b5 & 0xFF);
 				}
 				sbyte[] array = new sbyte[num];
 				int num2 = 0;
 				int num3 = 0;
-				byte[] src = dis.ReadBytes(num);
+				byte[] src = ReadFully(dis, num);
 				//Buffer.BlockCopy(src, 0, array, 0, num);
                 array = ArrayCast.cast(src);
                 recvByteCount += 5 + num;
@@ -221,6 +221,27 @@ public class Session_ME : ISession
 				Debug.Log(ex.StackTrace.ToString());
 			}
 			return null;
+		}
+
+		private static byte[] ReadFully(BinaryReader reader, int length)
+		{
+			if (length < 0 || length > 16 * 1024 * 1024)
+			{
+				throw new InvalidDataException("Invalid packet length: " + length);
+			}
+
+			byte[] data = new byte[length];
+			int offset = 0;
+			while (offset < length)
+			{
+				int read = reader.Read(data, offset, length - offset);
+				if (read <= 0)
+				{
+					throw new EndOfStreamException("Socket closed while reading packet");
+				}
+				offset += read;
+			}
+			return data;
 		}
 	}
 
@@ -521,6 +542,7 @@ public class Session_ME : ISession
 	private static void cleanNetwork()
 	{
 		key = null;
+		getKeyComplete = false;
 		curR = 0;
 		curW = 0;
 		try
@@ -547,6 +569,7 @@ public class Session_ME : ISession
 				dis.Close();
 				dis = null;
 			}
+			sender.sendingMessage.Clear();
 			if (Thread.CurrentThread.Name == Main.mainThreadName)
 			{
 				if (sendThread != null)
