@@ -62,12 +62,12 @@ namespace MubiPokemonUI
 
         public static void Open()
         {
+            PokeUiIconHelper.BeginOpenModal("PokeMonCharSelectUI");
             if (Instance == null)
             {
                 var go = new GameObject("PokeMonCharSelectUI");
                 Instance = go.AddComponent<PokeMonCharSelectUI>();
             }
-            try { MubiCommandBridge.CloseLegacyNroPanel(); } catch { }
             Instance._root.SetActive(true);
             Instance.RefreshSelection();
             MubiMusicManager.Instance?.PlayBGM("bgm_login");
@@ -76,6 +76,7 @@ namespace MubiPokemonUI
         public static void Close()
         {
             if (Instance != null && Instance._root != null) Instance._root.SetActive(false);
+            PokeUiIconHelper.OnModalClosed();
         }
 
         void BuildUI()

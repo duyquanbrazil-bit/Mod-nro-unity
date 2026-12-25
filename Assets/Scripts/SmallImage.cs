@@ -49,7 +49,9 @@ public class SmallImage
 
     public static void loadBigImage()
     {
-        imgEmpty = Image.createRGBImage(new int[1], 1, 1, bl: true);
+        imgEmpty = Image.createImage(1, 1);
+        imgEmpty.texture.SetPixel(0, 0, new UnityEngine.Color(0f, 0f, 0f, 0f));
+        imgEmpty.texture.Apply();
     }
 
     public static void init()

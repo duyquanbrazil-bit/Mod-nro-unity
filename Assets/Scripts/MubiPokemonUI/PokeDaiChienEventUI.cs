@@ -65,12 +65,12 @@ namespace MubiPokemonUI
 
         public static void Open(int tabIndex = 0)
         {
+            PokeUiIconHelper.BeginOpenModal("PokeDaiChienEventUI");
             if (Instance == null)
             {
                 var go = new GameObject("PokeDaiChienEventUI");
                 Instance = go.AddComponent<PokeDaiChienEventUI>();
             }
-            try { MubiCommandBridge.CloseLegacyNroPanel(); } catch { }
             Instance._root.SetActive(true);
             Instance.SelectTab(tabIndex);
             MubiMusicManager.Instance?.PlaySFX("sfx_click");
@@ -83,6 +83,7 @@ namespace MubiPokemonUI
                 Instance._root.SetActive(false);
                 MubiMusicManager.Instance?.PlaySFX("sfx_click");
             }
+            PokeUiIconHelper.OnModalClosed();
         }
 
         void Update()
@@ -152,12 +153,14 @@ namespace MubiPokemonUI
             _countdownText = CreateText(cdGo.transform, "Còn lại: 6 ngày 23:59:59", 15, FontStyle.Bold, new Color(1f, 0.92f, 0.45f), TextAnchor.MiddleCenter);
             Stretch(_countdownText.rectTransform);
 
-            // Close Button
+            // Close Button with crisp icon fallback
             var closeGo = new GameObject("BtnClose");
             closeGo.transform.SetParent(win.transform, false);
             var cImg = closeGo.AddComponent<RawImage>();
-            cImg.texture = _texBtnClose;
-            cImg.color = _texBtnClose != null ? Color.white : new Color(0.85f, 0.2f, 0.2f);
+            cImg.texture = _texBtnClose != null
+                ? _texBtnClose
+                : PokeUiIconHelper.GetIconTexture("Pokedex/UI/pdx_btn_close", "close", new Color(0.90f, 0.22f, 0.26f));
+            cImg.color = Color.white;
             var crt = closeGo.GetComponent<RectTransform>();
             crt.anchorMin = new Vector2(0.925f, 0.885f);
             crt.anchorMax = new Vector2(0.985f, 0.98f);
@@ -165,13 +168,8 @@ namespace MubiPokemonUI
             crt.offsetMax = Vector2.zero;
             var cBtn = closeGo.AddComponent<Button>();
             cBtn.onClick.AddListener(Close);
-            if (_texBtnClose == null)
-            {
-                var xTxt = CreateText(closeGo.transform, "X", 22, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-                Stretch(xTxt.rectTransform);
-            }
 
-            // Left Tab Bar (4 Tabs)
+            // Left Tab Bar (4 Tabs with Synchronized Left Icons)
             var tabBar = new GameObject("LeftTabs");
             tabBar.transform.SetParent(win.transform, false);
             var trt = tabBar.AddComponent<RectTransform>();
@@ -185,6 +183,10 @@ namespace MubiPokemonUI
             vlg.childControlHeight = false;
             vlg.childForceExpandWidth = true;
 
+            string[] tabResIcons = { "Pokedex/BagIcons/item_30", "Pokedex/BagIcons/item_23", "Pokedex/BagIcons/item_29", "Pokedex/BagIcons/item_26" };
+            string[] tabFallbackKinds = { "calendar", "gift", "star", "swords" };
+            Color[] tabAccentCols = { new Color(1f, 0.78f, 0.22f), new Color(0.24f, 0.82f, 1f), new Color(0.84f, 0.36f, 1f), new Color(0.96f, 0.28f, 0.32f) };
+
             _tabButtons.Clear();
             for (int i = 0; i < TabNames.Length; i++)
             {
@@ -197,8 +199,24 @@ namespace MubiPokemonUI
                 le.preferredHeight = 72;
                 var btn = tGo.AddComponent<Button>();
                 btn.onClick.AddListener(() => SelectTab(idx));
-                var txt = CreateText(tGo.transform, TabNames[i], 19, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-                Stretch(txt.rectTransform);
+
+                // Synchronized Icon on the left of Tab Label
+                var icoGo = new GameObject("TabIcon", typeof(RectTransform), typeof(RawImage));
+                icoGo.transform.SetParent(tGo.transform, false);
+                var irt = icoGo.GetComponent<RectTransform>();
+                irt.anchorMin = new Vector2(0.06f, 0.16f);
+                irt.anchorMax = new Vector2(0.28f, 0.84f);
+                irt.offsetMin = Vector2.zero;
+                irt.offsetMax = Vector2.zero;
+                var iri = icoGo.GetComponent<RawImage>();
+                iri.texture = PokeUiIconHelper.GetIconTexture(tabResIcons[i], tabFallbackKinds[i], tabAccentCols[i]);
+                iri.raycastTarget = false;
+
+                var txt = CreateText(tGo.transform, TabNames[i], 16, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
+                txt.rectTransform.anchorMin = new Vector2(0.32f, 0f);
+                txt.rectTransform.anchorMax = new Vector2(0.96f, 1f);
+                txt.rectTransform.offsetMin = Vector2.zero;
+                txt.rectTransform.offsetMax = Vector2.zero;
                 _tabButtons.Add(btn);
             }
 
@@ -275,9 +293,55 @@ namespace MubiPokemonUI
             else BuildBossTab();
         }
 
-        // TAB 1: SỰ KIỆN PHÚC LỢI & TÍCH LUỸ
+        // TAB 1: SỰ KIỆN PHÚC LỢI & CHUỖI ĐIỂM DANH 7 NGÀY
         void BuildEventTab()
         {
+            AddBanner("CHUỖI ĐIỂM DANH 7 NGÀY — CHẠM ĐỂ NHẬN QUÀ HẰNG NGÀY");
+
+            // Crisp 7-Day Reward Card Strip
+            var strip = new GameObject("Checkin7DayStrip", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            strip.transform.SetParent(_contentParent, false);
+            strip.GetComponent<LayoutElement>().preferredHeight = 112f;
+            var hlg = strip.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 6f;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandHeight = true;
+
+            string[] dayTitles = { "Ngày 1", "Ngày 2", "Ngày 3", "Ngày 4", "Ngày 5", "Ngày 6", "Ngày 7★" };
+            string[] dayGifts = { "5M Vàng\n50 Ngọc", "10M Vàng\n80 Ngọc", "1x Đá\nMega", "25M Vàng\n180 Ngọc", "40M Vàng\n250 Ngọc", "10x STK\nBá Chủ", "VIP Pet\n+500 Ngọc" };
+            for (int d = 0; d < 7; d++)
+            {
+                int dayNum = d + 1;
+                bool isVip = (d == 6);
+                Color borderCol = isVip ? new Color(1f, 0.84f, 0.22f) : new Color(0.24f, 0.78f, 1f);
+                var card = new GameObject("DayCard_" + dayNum, typeof(RectTransform), typeof(Image), typeof(Button));
+                card.transform.SetParent(strip.transform, false);
+                card.GetComponent<Image>().color = isVip ? new Color(0.22f, 0.16f, 0.05f, 0.96f) : new Color(0.06f, 0.18f, 0.34f, 0.96f);
+                var ol = card.AddComponent<Outline>();
+                ol.effectColor = borderCol;
+                ol.effectDistance = new Vector2(isVip ? 2.2f : 1.5f, isVip ? -2.2f : -1.5f);
+                card.GetComponent<Button>().onClick.AddListener(() => SendCmd("event_claim:login_" + dayNum));
+
+                var dHdr = CreateText(card.transform, dayTitles[d], 11, FontStyle.Bold, isVip ? new Color(1f, 0.90f, 0.28f) : Color.white, TextAnchor.MiddleCenter);
+                dHdr.rectTransform.anchorMin = new Vector2(0.04f, 0.76f); dHdr.rectTransform.anchorMax = new Vector2(0.96f, 0.97f);
+                dHdr.rectTransform.offsetMin = Vector2.zero; dHdr.rectTransform.offsetMax = Vector2.zero;
+
+                var dIco = new GameObject("GiftIco", typeof(RectTransform), typeof(RawImage));
+                dIco.transform.SetParent(card.transform, false);
+                var dRt = dIco.GetComponent<RectTransform>();
+                dRt.anchorMin = new Vector2(0.26f, 0.36f); dRt.anchorMax = new Vector2(0.74f, 0.74f);
+                dRt.offsetMin = Vector2.zero; dRt.offsetMax = Vector2.zero;
+                var dRi = dIco.GetComponent<RawImage>();
+                dRi.texture = PokeUiIconHelper.GetIconTexture(isVip ? "Pokedex/BagIcons/item_30" : null, isVip ? "star" : "gift", borderCol);
+                dRi.raycastTarget = false;
+
+                var dLbl = CreateText(card.transform, dayGifts[d], 10, FontStyle.Bold, isVip ? new Color(1f, 0.92f, 0.45f) : new Color(0.86f, 0.95f, 1f), TextAnchor.MiddleCenter);
+                dLbl.rectTransform.anchorMin = new Vector2(0.04f, 0.03f); dLbl.rectTransform.anchorMax = new Vector2(0.96f, 0.36f);
+                dLbl.rectTransform.offsetMin = Vector2.zero; dLbl.rectTransform.offsetMax = Vector2.zero;
+            }
+
             AddBanner("SỰ KIỆN PHÚC LỢI & TÍCH LUỸ — NHẬN MẢNH PET & ĐÁ MEGA");
             AddActionRow("Đăng Nhập Ngày 1", "Nhận 50x Mảnh Ghép Pet + 10x Bóng Master", "NHẬN", () => SendCmd("event_claim:login_1"));
             AddActionRow("Đăng Nhập Ngày 3", "Nhận 1x Đá Mega Tự Chọn (Thủy/Hỏa/Thảo ID 3950-3952)", "NHẬN", () => SendCmd("event_claim:login_3"));

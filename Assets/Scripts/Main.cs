@@ -82,9 +82,11 @@ public class Main : MonoBehaviour
 
 	public static bool isCompactDevice = true;
 
+	public static bool PauseNroGui = false;
+
 	private void Start()
     {
-        Time.timeScale = 2.6f;
+        Time.timeScale = 1f;
         if (started)
 		{
 			return;
@@ -140,6 +142,10 @@ public class Main : MonoBehaviour
 
 	private void OnGUI()
 	{
+		if (PauseNroGui)
+		{
+			return;
+		}
 		if (count >= 10)
 		{
 			if (fps == 0)
@@ -171,7 +177,9 @@ public class Main : MonoBehaviour
 		{
 			Screen.orientation = ScreenOrientation.AutoRotation;
 			Application.runInBackground = true;
-			//Application.targetFrameRate = 60;
+			QualitySettings.vSyncCount = 0;
+			QualitySettings.antiAliasing = 0;
+			Application.targetFrameRate = 60;
 			base.useGUILayout = false;
 			isCompactDevice = detectCompactDevice();
 			if (main == null)
@@ -309,6 +317,11 @@ public class Main : MonoBehaviour
 
 	private void Update()
 	{
+		if (PauseNroGui && count >= 10)
+		{
+			Session_ME.update();
+			Session_ME2.update();
+		}
 	}
 
 	private void checkInput()

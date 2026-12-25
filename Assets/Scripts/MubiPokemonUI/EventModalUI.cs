@@ -120,12 +120,45 @@ namespace MubiPokemonUI
 
             _tabBgs.Clear();
             _tabLabels.Clear();
+            string[] tabResIcons = {
+                null,
+                "Pokedex/BagIcons/item_30",
+                null,
+                "Pokedex/UI/pdx_badge_synergy",
+                "Pokedex/UI/pdx_btn_pokeball_gold",
+                "Pokedex/UI/pdx_badge_overlord"
+            };
+            string[] tabFallbackKinds = { "calendar", "gift", "quest", "evolve", "pokeball", "star" };
+            Color[] tabAccentCols = { MubiTheme.Gold, MubiTheme.Emerald, MubiTheme.Cyan, MubiTheme.Purple, MubiTheme.Crimson, MubiTheme.Gold };
+
             for (int i = 0; i < TabNames.Length; i++)
             {
                 int idx = i;
-                Button tb = MubiTheme.CreateButton(tabRail.transform, "Tab_" + idx, TabNames[idx], MubiTheme.CardBg, MubiTheme.TextSub, 17, () => SelectTab(idx), MubiTheme.GoldDark);
+                Button tb = MubiTheme.CreateButton(tabRail.transform, "Tab_" + idx, TabNames[idx], MubiTheme.CardBg, MubiTheme.TextSub, 15, () => SelectTab(idx), MubiTheme.GoldDark);
                 _tabBgs.Add(tb.GetComponent<Image>());
-                _tabLabels.Add(tb.GetComponentInChildren<Text>());
+                Text lbl = tb.GetComponentInChildren<Text>();
+                _tabLabels.Add(lbl);
+
+                // Synchronized icon on the left of every tab button label
+                GameObject icoGo = new GameObject("TabIcon", typeof(RectTransform), typeof(RawImage));
+                icoGo.transform.SetParent(tb.transform, false);
+                RectTransform irt = icoGo.GetComponent<RectTransform>();
+                irt.anchorMin = new Vector2(0.05f, 0.16f);
+                irt.anchorMax = new Vector2(0.27f, 0.84f);
+                irt.offsetMin = Vector2.zero;
+                irt.offsetMax = Vector2.zero;
+                RawImage ri = icoGo.GetComponent<RawImage>();
+                ri.texture = PokeUiIconHelper.GetIconTexture(tabResIcons[i], tabFallbackKinds[i], tabAccentCols[i]);
+                ri.raycastTarget = false;
+
+                if (lbl != null)
+                {
+                    lbl.alignment = TextAnchor.MiddleLeft;
+                    lbl.rectTransform.anchorMin = new Vector2(0.30f, 0f);
+                    lbl.rectTransform.anchorMax = new Vector2(0.96f, 1f);
+                    lbl.rectTransform.offsetMin = Vector2.zero;
+                    lbl.rectTransform.offsetMax = Vector2.zero;
+                }
             }
 
             SelectTab(0);
@@ -135,9 +168,9 @@ namespace MubiPokemonUI
         public void Show(int tabIndex = 0)
         {
             if (_overlayRoot == null) return;
+            PokeUiIconHelper.BeginOpenModal("EventModalUI");
             _overlayRoot.SetActive(true);
             IsAnyOpen = true;
-            MubiCommandBridge.CloseLegacyNroPanel();
             var c = _overlayRoot != null ? _overlayRoot.GetComponentInParent<Canvas>() : null;
             if (c != null) { c.overrideSorting = true; c.sortingOrder = 999; }
             SelectTab(tabIndex);
@@ -147,6 +180,7 @@ namespace MubiPokemonUI
         {
             IsAnyOpen = false;
             if (_overlayRoot != null) _overlayRoot.SetActive(false);
+            PokeUiIconHelper.OnModalClosed();
         }
 
         public void SelectTab(int index)
@@ -176,22 +210,51 @@ namespace MubiPokemonUI
         private void BuildCheckinTab()
         {
             _headerTitle.text = "ĐIỂM DANH HẰNG NGÀY (CHUỖI 7 NGÀY)";
-            GridLayoutGroup grid = CreateGrid(_contentHost, 4, new Vector2(166f, 130f), new Vector2(12f, 12f), 80f);
+            GridLayoutGroup grid = CreateGrid(_contentHost, 4, new Vector2(168f, 146f), new Vector2(12f, 12f), 80f);
+            string[] dayHeaders = { "NGÀY 1", "NGÀY 2", "NGÀY 3", "NGÀY 4", "NGÀY 5", "NGÀY 6", "NGÀY 7 ★ VIP" };
             string[] rewards =
             {
-                "Ngày 1\n5M Vàng\n50 Ngọc",
-                "Ngày 2\n10M Vàng\n80 Ngọc",
-                "Ngày 3\n15M Vàng\n120 Ngọc",
-                "Ngày 4\n25M Vàng\n180 Ngọc",
-                "Ngày 5\n40M Vàng\n250 Ngọc",
-                "Ngày 6\n60M Vàng\n350 Ngọc",
-                "Ngày 7 (VIP)\n100M Vàng\n500 Ngọc"
+                "5M Vàng\n50 Ngọc",
+                "10M Vàng\n80 Ngọc",
+                "15M Vàng\n120 Ngọc",
+                "25M Vàng\n180 Ngọc",
+                "40M Vàng\n250 Ngọc",
+                "60M Vàng\n350 Ngọc",
+                "100M Vàng + 500 Ngọc\n+ Trứng Hiếm"
             };
             for (int i = 0; i < rewards.Length; i++)
             {
-                Image card = MubiTheme.CreateBox(grid.transform, "Day_" + (i + 1), i == 6 ? MubiTheme.CardHighlight : MubiTheme.CardBg, i == 6 ? MubiTheme.Gold : MubiTheme.Cyan, 1.5f);
-                Text lbl = MubiTheme.CreateLabel(card.transform, "Lbl", rewards[i], 15, i == 6 ? MubiTheme.Gold : MubiTheme.TextMain, TextAnchor.MiddleCenter, FontStyle.Bold);
-                Stretch(lbl.rectTransform, 6f);
+                bool isVip = (i == 6);
+                Color borderCol = isVip ? MubiTheme.Gold : MubiTheme.Cyan;
+                Image card = MubiTheme.CreateBox(grid.transform, "Day_" + (i + 1), isVip ? MubiTheme.CardHighlight : MubiTheme.CardBg, borderCol, isVip ? 2.5f : 1.6f);
+
+                // Top Day Banner Strip
+                Image hdr = MubiTheme.CreateBox(card.transform, "DayHdr", isVip ? MubiTheme.Gold : new Color(0.08f, 0.28f, 0.48f, 1f));
+                hdr.rectTransform.anchorMin = new Vector2(0.03f, 0.76f);
+                hdr.rectTransform.anchorMax = new Vector2(0.97f, 0.96f);
+                hdr.rectTransform.offsetMin = Vector2.zero;
+                hdr.rectTransform.offsetMax = Vector2.zero;
+                Text hdrTxt = MubiTheme.CreateLabel(hdr.transform, "HdrLbl", dayHeaders[i], 12, isVip ? new Color(0.08f, 0.08f, 0.12f, 1f) : Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Stretch(hdrTxt.rectTransform, 0f);
+
+                // Gift / Star Icon in center
+                GameObject icoGo = new GameObject("GiftIcon", typeof(RectTransform), typeof(RawImage));
+                icoGo.transform.SetParent(card.transform, false);
+                RectTransform irt = icoGo.GetComponent<RectTransform>();
+                irt.anchorMin = new Vector2(0.32f, 0.38f);
+                irt.anchorMax = new Vector2(0.68f, 0.73f);
+                irt.offsetMin = Vector2.zero;
+                irt.offsetMax = Vector2.zero;
+                RawImage ri = icoGo.GetComponent<RawImage>();
+                ri.texture = PokeUiIconHelper.GetIconTexture(isVip ? "Pokedex/BagIcons/item_30" : null, isVip ? "star" : "gift", borderCol);
+                ri.raycastTarget = false;
+
+                // Reward text at bottom
+                Text lbl = MubiTheme.CreateLabel(card.transform, "Lbl", rewards[i], 13, isVip ? MubiTheme.Gold : MubiTheme.TextMain, TextAnchor.MiddleCenter, FontStyle.Bold);
+                lbl.rectTransform.anchorMin = new Vector2(0.04f, 0.04f);
+                lbl.rectTransform.anchorMax = new Vector2(0.96f, 0.37f);
+                lbl.rectTransform.offsetMin = Vector2.zero;
+                lbl.rectTransform.offsetMax = Vector2.zero;
             }
 
             AddFooterButtons(("NHẬN QUÀ ĐIỂM DANH HÔM NAY", MubiTheme.Gold, new Color(0.08f, 0.08f, 0.12f, 1f), () => MubiCommandBridge.SendCommand("/diemdanh", "Đang nhận quà Điểm danh...")));

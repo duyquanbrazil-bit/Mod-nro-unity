@@ -998,6 +998,10 @@ public class BackgroudEffect
 
 	public static void addEffect(int id)
 	{
+		if (id == 15)
+		{
+			return;
+		}
 		if (!GameCanvas.lowGraphic)
 		{
 			BackgroudEffect o = new BackgroudEffect(id);

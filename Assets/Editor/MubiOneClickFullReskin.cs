@@ -22,7 +22,7 @@ namespace MubiPokemonUI.Editor
             }
             catch (Exception ex) { Debug.LogWarning("[PokeMon] Ground tileset note: " + ex.Message); }
 
-            QualitySettings.antiAliasing = 4;
+            QualitySettings.antiAliasing = 0;
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
             QualitySettings.globalTextureMipmapLimit = 0;
 
@@ -33,7 +33,7 @@ namespace MubiPokemonUI.Editor
                 "PokeMon Unity V16 ULTRA HD — Hoàn Tất!",
                 "1. Đã đổi sạch toàn bộ tên Cường NRO / cuong le / Cậu Rồng Bé thành PokeMon trong " + replacedFiles + " file .cs.\n" +
                 "2. Đã gắn Logo PokeMon HD + Nền Login/Map HD + 6 địa hình đất Pokémon (" + (groundCount > 0 ? "OK" : "Chạy thêm MUBI -> Replace All Ground Tilesets") + ").\n" +
-                "3. Đã bật 3D ULTRA HD (4x MSAA, Aniso 16x, Full-Res).\n" +
+                "3. Đã tối ưu Android 60 FPS (AntiAliasing = 0, Aniso, Full-Res).\n" +
                 "4. Đã gắn trọn bộ: Đấu Trường 2.5D 3v3, Nhạc nền Poke Đại Chiến (9 BGM + 60 SFX), Hiệu ứng Kỹ Năng HD, Sự Kiện 4 Tab (Sự Kiện Đổi + Lệnh Chiến), Pet 16 dòng & Đệ Tử.\n\n" +
                 "Bấm Ctrl+S lưu Scene và Build APK ngay!",
                 "OK"

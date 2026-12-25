@@ -17,6 +17,7 @@ namespace PokeNRO.UI
     public class PokeNroRuntimeBootstrap : MonoBehaviour
     {
         public static PokeNroRuntimeBootstrap Instance { get; private set; }
+        public static bool IsPetModalOpen => Instance != null && Instance._petModalObj != null && Instance._petModalObj.activeSelf;
 
         private static readonly string[] TabFileNames =
         {
@@ -261,16 +262,28 @@ namespace PokeNRO.UI
             cTxt.color = Color.white;
             cTxt.font = defaultFont;
 
-            closeObj.GetComponent<Button>().onClick.AddListener(() => _petModalObj.SetActive(false));
+            closeObj.GetComponent<Button>().onClick.AddListener(ClosePetModal);
 
             _petModalObj.SetActive(false);
+        }
+
+        public static void ClosePetModalStatic()
+        {
+            if (Instance != null) Instance.ClosePetModal();
         }
 
         private void OpenPetModal()
         {
             if (_petModalObj == null) return;
+            PokeUiIconHelper.BeginOpenModal("PokePet7Tab");
             _petModalObj.SetActive(true);
             SelectTab(0);
+        }
+
+        private void ClosePetModal()
+        {
+            if (_petModalObj != null) _petModalObj.SetActive(false);
+            PokeUiIconHelper.OnModalClosed();
         }
 
         private void SelectTab(int index)

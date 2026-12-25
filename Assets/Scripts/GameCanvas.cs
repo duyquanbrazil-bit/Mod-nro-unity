@@ -1218,19 +1218,12 @@ public class GameCanvas : IActionListener
 
     public static void paintBGGameScr(mGraphics g)
     {
-        if (!isLoadBGok)
-        {
-            g.setColor(12312312);
-            g.fillRect(0, 0, w, h);
-        }
+        // Skip opaque fillRect (12312312 / 7245742 #6E8FAE) so MubiBackgroundOverrider (PokeMon_BG_Canvas) remains visible.
         if (!Char.isLoadingMap)
         {
-            _ = GameScr.gW;
-            _ = GameScr.gH;
             g.translate(-g.getTranslateX(), -g.getTranslateY());
-            g.setColor(7245742);
-            g.fillRect(0, 0, w, h);
         }
+        return;
     }
 
     public static void resetBg()

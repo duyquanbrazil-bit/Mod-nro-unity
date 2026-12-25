@@ -7,11 +7,13 @@ namespace MubiPokemonUI
 {
     using Image = UnityEngine.UI.Image;
     using Sprite = UnityEngine.Sprite;
+
     /// <summary>
-    /// Rương Pet (Pet Chest / Test Opener) — Built for instant testing of the locked 16-Pet Roster & Stickers:
-    /// 1) Rương Pet Dạng Thường (mở ra 16 dòng Pet ở Dạng Thường / Mảnh Ghép)
-    /// 2) Rương Sticker Bá Chủ (ID 3960 — nâng cấp Zacian Vua Kiếm, Zamazenta Vua Khiên, Hoopa...)
-    /// 3) Rương Thần Thoại & Sáng Thế (Cộng Hưởng 3961, Phiến Sáng Thế Arceus 3917, Đá Mega Đệ Tử 3950-3953)
+    /// Rương Trứng & Pet Pokémon (5 Egg Tiers 3950..3954: Thường, Hiếm, Sử Thi, Huyền Thoại, Thần Thoại):
+    /// - Crisp Pokémon Egg icons with glowing rarity borders for all 5 Egg tiers
+    /// - Clear Pet hatch showcase grid with Pet portraits & glowing rarity frames
+    /// - Icon-backed buttons: Ấp Trứng (x1 / x10), Xuất Chiến, Xem Pet 3D, Đóng X
+    /// - Mutual-exclusive modal locking via PokeUiIconHelper
     /// </summary>
     public class PokeMonPetChestUI : MonoBehaviour
     {
@@ -28,30 +30,50 @@ namespace MubiPokemonUI
         private int _shardBaChu = 0;
         private int _shardCongHuong = 0;
         private int _phienSangThe = 0;
+        private string _lastHatchedSlug = "arceus_st";
+        private string _lastHatchedName = "Arceus Sáng Thế";
         private readonly HashSet<string> _unlockedPets = new HashSet<string>();
 
-        private static readonly (string id, string name, string rarity, Color col)[] PetPool16 = {
-            ("arceus_sang_the",   "Arceus Sáng Thế (Dạng Thường)", "THẦN THOẠI", new Color(1.00f, 0.88f, 0.25f)),
-            ("zacian",            "Zacian (Dạng Thường)",           "SSR",        new Color(0.25f, 0.85f, 1.00f)),
-            ("zamazenta",         "Zamazenta (Dạng Thường)",        "SSR",        new Color(1.00f, 0.35f, 0.45f)),
-            ("hoopa",             "Hoopa (Dạng Thường)",            "SSR",        new Color(0.82f, 0.38f, 1.00f)),
-            ("dialga",            "Dialga (Dạng Thường)",           "SSR",        new Color(0.32f, 0.65f, 1.00f)),
-            ("palkia",            "Palkia (Dạng Thường)",           "SSR",        new Color(0.95f, 0.45f, 0.88f)),
-            ("giratina",          "Giratina (Dạng Thường)",         "SSR",        new Color(0.62f, 0.35f, 0.85f)),
-            ("lugia",             "Lugia (Dạng Thường)",            "SR+",        new Color(0.55f, 0.88f, 1.00f)),
-            ("raikou",            "Raikou (Dạng Thường)",           "SR+",        new Color(1.00f, 0.82f, 0.20f)),
-            ("zeraora",           "Zeraora (Dạng Thường)",          "SSR",        new Color(1.00f, 0.90f, 0.28f)),
-            ("tapu_koko",         "Tapu Koko (Dạng Thường)",        "SR+",        new Color(1.00f, 0.72f, 0.22f)),
-            ("ultra_sun_necro",   "Ultra Sun Necrozma",             "THẦN THOẠI", new Color(1.00f, 0.62f, 0.18f)),
-            ("ultra_moon_necro",  "Ultra Moon Necrozma",            "THẦN THOẠI", new Color(0.38f, 0.58f, 1.00f)),
-            ("ultra_necrozma",    "Ultra Necrozma",                 "THẦN THOẠI", new Color(1.00f, 0.94f, 0.42f)),
-            ("unova_kyurem",      "Unova Kyurem",                   "THẦN THOẠI", new Color(0.30f, 0.92f, 0.98f)),
-            ("black_kyurem",      "Black Kyurem",                   "SSR",        new Color(0.38f, 0.72f, 0.98f)),
+        private struct EggTierDef
+        {
+            public int itemId;
+            public string title;
+            public string tierLabel;
+            public string desc;
+            public Color glowColor;
+            public string iconRes;
+        }
+
+        private static readonly EggTierDef[] EggTiers = {
+            new EggTierDef { itemId = 3950, title = "Trứng Thường (3950)",      tierLabel = "THƯỜNG",      desc = "Tỉ lệ nở Pet cơ bản + Mảnh Ghép",          glowColor = new Color(0.68f, 0.78f, 0.88f, 1f), iconRes = "Pokedex/BagIcons/item_07" },
+            new EggTierDef { itemId = 3951, title = "Trứng Hiếm (3951)",        tierLabel = "HIẾM",        desc = "Nở Pet Hiếm & Đá Mega Thủy/Hỏa/Thảo",      glowColor = new Color(0.20f, 0.78f, 1.00f, 1f), iconRes = "Pokedex/BagIcons/item_08" },
+            new EggTierDef { itemId = 3952, title = "Trứng Sử Thi (3952)",      tierLabel = "SỬ THI",      desc = "Nở Pet SSR & Mảnh Sticker Bá Chủ (3960)",  glowColor = new Color(0.74f, 0.34f, 1.00f, 1f), iconRes = "Pokedex/BagIcons/item_09" },
+            new EggTierDef { itemId = 3953, title = "Trứng Huyền Thoại (3953)", tierLabel = "HUYỀN THOẠI", desc = "Nở Pet UR + Lõi Zygarde + Sticker CH",     glowColor = new Color(1.00f, 0.58f, 0.12f, 1f), iconRes = "Pokedex/BagIcons/item_10" },
+            new EggTierDef { itemId = 3954, title = "Trứng Thần Thoại (3954)",  tierLabel = "THẦN THOẠI",  desc = "Bảo đảm Pet Thần Thoại / Arceus Sáng Thế", glowColor = new Color(1.00f, 0.86f, 0.20f, 1f), iconRes = "Pokedex/BagIcons/item_03" },
         };
 
-        private static readonly Color SkyOuter = new Color(0.28f, 0.78f, 0.96f, 0.98f);
-        private static readonly Color SkyInner = new Color(0.08f, 0.36f, 0.62f, 0.96f);
-        private static readonly Color NavyBorder = new Color(0.05f, 0.20f, 0.40f, 1.00f);
+        private static readonly (string slug, string name, string rarity, Color col)[] PetPool16 = {
+            ("arceus_st",      "Arceus Sáng Thế",     "THẦN THOẠI", new Color(1.00f, 0.88f, 0.25f)),
+            ("sword_king",     "Vua Kiếm Zacian",     "HUYỀN THOẠI",new Color(0.25f, 0.85f, 1.00f)),
+            ("shield_king",    "Vua Khiên Zamazenta", "HUYỀN THOẠI",new Color(1.00f, 0.35f, 0.45f)),
+            ("hoopa",          "Hoopa Giải Phóng",    "HUYỀN THOẠI",new Color(0.82f, 0.38f, 1.00f)),
+            ("dialga",         "Dialga Thời Gian",    "SỬ THI",     new Color(0.32f, 0.65f, 1.00f)),
+            ("palkia",         "Palkia Không Gian",   "SỬ THI",     new Color(0.95f, 0.45f, 0.88f)),
+            ("giratina",       "Giratina Phản Thế",   "SỬ THI",     new Color(0.62f, 0.35f, 0.85f)),
+            ("lugia",          "Lugia Hải Thần",      "HIẾM",       new Color(0.55f, 0.88f, 1.00f)),
+            ("raikou",         "Raikou Lôi Thần",     "HIẾM",       new Color(1.00f, 0.82f, 0.20f)),
+            ("zeraora",        "Zeraora Tia Chớp",    "SỬ THI",     new Color(1.00f, 0.90f, 0.28f)),
+            ("tapu_koko",      "Tapu Koko",           "THƯỜNG",     new Color(1.00f, 0.72f, 0.22f)),
+            ("dusk_necrozma",  "Ultra Sun Necrozma",  "THẦN THOẠI", new Color(1.00f, 0.62f, 0.18f)),
+            ("dawn_necrozma",  "Ultra Moon Necrozma", "THẦN THOẠI", new Color(0.38f, 0.58f, 1.00f)),
+            ("ultra_necrozma", "Ultra Necrozma",      "THẦN THOẠI", new Color(1.00f, 0.94f, 0.42f)),
+            ("unova_kyurem",   "Unova Kyurem",        "THẦN THOẠI", new Color(0.30f, 0.92f, 0.98f)),
+            ("black_kyurem",   "Black Kyurem",        "HUYỀN THOẠI",new Color(0.38f, 0.72f, 0.98f)),
+        };
+
+        private static readonly Color SkyOuter = new Color(0.18f, 0.64f, 0.90f, 0.98f);
+        private static readonly Color SkyInner = new Color(0.06f, 0.22f, 0.42f, 0.96f);
+        private static readonly Color NavyBorder = new Color(0.05f, 0.16f, 0.32f, 1.00f);
 
         void Awake()
         {
@@ -64,12 +86,12 @@ namespace MubiPokemonUI
 
         public static void Open()
         {
+            PokeUiIconHelper.BeginOpenModal("PokeMonPetChestUI");
             if (Instance == null)
             {
                 var go = new GameObject("PokeMonPetChestUI");
                 Instance = go.AddComponent<PokeMonPetChestUI>();
             }
-            try { MubiCommandBridge.CloseLegacyNroPanel(); } catch { }
             Instance._root.SetActive(true);
             MubiMusicManager.Instance?.PlaySFX("sfx_click");
         }
@@ -81,6 +103,7 @@ namespace MubiPokemonUI
                 Instance._root.SetActive(false);
                 MubiMusicManager.Instance?.PlaySFX("sfx_click");
             }
+            PokeUiIconHelper.OnModalClosed();
         }
 
         void BuildUI()
@@ -93,157 +116,186 @@ namespace MubiPokemonUI
             var sc = cgo.AddComponent<CanvasScaler>();
             sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             sc.referenceResolution = new Vector2(1280, 720);
+            sc.matchWidthOrHeight = 0.5f;
             cgo.AddComponent<GraphicRaycaster>();
 
             _root = new GameObject("PetChestOverlay");
             _root.transform.SetParent(cgo.transform, false);
-            var dim = _root.AddComponent<Image>(); dim.color = new Color(0.02f, 0.05f, 0.14f, 0.80f);
+            var dim = _root.AddComponent<Image>(); dim.color = new Color(0.02f, 0.05f, 0.14f, 0.84f);
             Stretch(dim.rectTransform);
 
-            // Outer Sky-Blue Glossy Frame (Dragon Hera theme)
-            var win = Box(_root.transform, new Vector2(0.08f, 0.08f), new Vector2(0.92f, 0.92f), SkyOuter, NavyBorder, 3f);
+            // Outer Glossy Frame
+            var win = Box(_root.transform, new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.93f), SkyOuter, new Color(0.45f, 0.90f, 1f, 0.95f), 2.5f);
 
-            // Header Banner
-            var hdr = Box(win.transform, new Vector2(0.18f, 0.91f), new Vector2(0.82f, 1.03f), new Color(1f, 0.55f, 0.12f), NavyBorder, 2f);
-            Label(hdr.transform, "RƯƠNG PET & STICKER POKEMON (TEST NHANH)", 21, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            // Header Banner with Egg Icon
+            var hdr = Box(win.transform, new Vector2(0.18f, 0.91f), new Vector2(0.82f, 1.02f), new Color(0.96f, 0.52f, 0.10f), Color.white, 2f);
+            AddIconChild(hdr.transform, PokeUiIconHelper.GetIconTexture(null, "egg", new Color(1f, 0.84f, 0.25f)), new Vector2(0.02f, 0.12f), new Vector2(0.09f, 0.88f));
+            var hdrLbl = Label(hdr.transform, "RƯƠNG TRỨNG & ẤP PET POKÉMON (5 BẬC 3950–3954)", 19, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            SetAnchor(hdrLbl.rectTransform, new Vector2(0.09f, 0f), new Vector2(0.98f, 1f));
 
-            // Close X
-            var closeGo = Box(win.transform, new Vector2(0.935f, 0.915f), new Vector2(0.992f, 1.025f), new Color(0.94f, 0.24f, 0.24f), Color.white, 2f);
-            closeGo.AddComponent<Button>().onClick.AddListener(Close);
-            Label(closeGo.transform, "X", 22, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            // Close X Icon Button
+            var closeGo = new GameObject("BtnClose", typeof(RectTransform), typeof(Image), typeof(Button));
+            closeGo.transform.SetParent(win.transform, false);
+            SetAnchor(closeGo.GetComponent<RectTransform>(), new Vector2(0.935f, 0.915f), new Vector2(0.992f, 1.02f));
+            var cImg = closeGo.GetComponent<Image>();
+            cImg.sprite = PokeUiIconHelper.GetIconSprite("Pokedex/UI/pdx_btn_close", "close", new Color(0.92f, 0.22f, 0.26f));
+            cImg.preserveAspect = true;
+            closeGo.GetComponent<Button>().onClick.AddListener(Close);
 
-            // Left: 3 Chest Cards
-            var left = Box(win.transform, new Vector2(0.02f, 0.04f), new Vector2(0.41f, 0.88f), SkyInner, NavyBorder, 2f);
-            BuildChestCard(left.transform, 0,
-                "RƯƠNG PET DẠNG THƯỜNG",
-                "Rơi ngẫu nhiên 16 dòng Pet gốc (Zacian, Zamazenta, Hoopa, Dialga, Palkia, Arceus...)",
-                new Color(0.16f, 0.65f, 0.95f), 0);
-            BuildChestCard(left.transform, 1,
-                "RƯƠNG STICKER BÁ CHỦ (3960)",
-                "Rơi Mảnh Sticker Bá Chủ để nâng Zacian → Vua Kiếm, Zamazenta → Vua Khiên, Hoopa...",
-                new Color(0.95f, 0.52f, 0.12f), 1);
-            BuildChestCard(left.transform, 2,
-                "RƯƠNG THẦN THOẠI & SÁNG THẾ",
-                "Rơi Sticker Cộng Hưởng (3961), Phiến Sáng Thế (3917) & Đá Mega Đệ Tử (3950-3953)",
-                new Color(0.68f, 0.24f, 0.92f), 2);
+            // Left Column: 5 Egg Tiers (3950..3954) with glowing borders & Egg icons
+            var left = Box(win.transform, new Vector2(0.015f, 0.03f), new Vector2(0.435f, 0.89f), SkyInner, NavyBorder, 2f);
+            for (int i = 0; i < EggTiers.Length; i++)
+            {
+                BuildEggTierCard(left.transform, i, EggTiers[i]);
+            }
 
-            // Right: Result Showcase Grid + Live Inventory Stats
-            var right = Box(win.transform, new Vector2(0.43f, 0.04f), new Vector2(0.98f, 0.88f), SkyInner, NavyBorder, 2f);
+            // Right Column: Hatched Pet Showcase Grid + Action Footer
+            var right = Box(win.transform, new Vector2(0.45f, 0.03f), new Vector2(0.985f, 0.89f), SkyInner, NavyBorder, 2f);
 
-            var resHdr = Box(right.transform, new Vector2(0.03f, 0.88f), new Vector2(0.97f, 0.97f), new Color(0.04f, 0.20f, 0.38f), Color.cyan, 1.5f);
-            _resultHeaderText = Label(resHdr.transform, "Bấm MỞ x1 hoặc MỞ x10 ở bên trái để mở Rương Pet!", 16, FontStyle.Bold, new Color(1f, 0.92f, 0.42f), TextAnchor.MiddleCenter);
+            var resHdr = Box(right.transform, new Vector2(0.025f, 0.88f), new Vector2(0.975f, 0.97f), new Color(0.04f, 0.18f, 0.34f), Color.cyan, 1.5f);
+            _resultHeaderText = Label(resHdr.transform, "Chọn 1 trong 5 bậc Trứng (3950–3954) bên trái rồi bấm ẤP TRỨNG!", 14, FontStyle.Bold, new Color(1f, 0.92f, 0.42f), TextAnchor.MiddleCenter);
 
-            var gridHost = Box(right.transform, new Vector2(0.03f, 0.18f), new Vector2(0.97f, 0.85f), new Color(0.04f, 0.18f, 0.34f, 0.96f), NavyBorder, 2f);
+            var gridHost = Box(right.transform, new Vector2(0.025f, 0.18f), new Vector2(0.975f, 0.855f), new Color(0.03f, 0.13f, 0.26f, 0.96f), NavyBorder, 2f);
             var grid = gridHost.AddComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(124, 108);
+            grid.cellSize = new Vector2(118, 126);
             grid.spacing = new Vector2(8, 8);
             grid.padding = new RectOffset(10, 10, 10, 10);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 5;
             _resultGrid = gridHost.transform;
 
-            // Bottom Stats + Shortcut to Pet 3D
-            var foot = Box(right.transform, new Vector2(0.03f, 0.03f), new Vector2(0.70f, 0.15f), new Color(0.95f, 0.98f, 1f), NavyBorder, 2f);
-            _statsText = Label(foot.transform, "Đã mở: 0 rương  |  Pet mở khoá: 0/16  |  Bá Chủ: 0  |  Cộng Hưởng: 0  |  Phiến: 0",
-                12, FontStyle.Bold, new Color(0.06f, 0.22f, 0.42f), TextAnchor.MiddleCenter);
+            // Bottom Stats + Action Buttons (Xuất Chiến | Xem Pet 3D)
+            var foot = Box(right.transform, new Vector2(0.025f, 0.03f), new Vector2(0.55f, 0.15f), new Color(0.94f, 0.98f, 1f), NavyBorder, 2f);
+            _statsText = Label(foot.transform, "Đã ấp: 0 trứng  |  Pet mở khoá: 0/16  |  Bá Chủ: 0  |  CH: 0",
+                11, FontStyle.Bold, new Color(0.06f, 0.22f, 0.42f), TextAnchor.MiddleCenter);
 
-            var openPetBtn = Box(right.transform, new Vector2(0.72f, 0.03f), new Vector2(0.97f, 0.15f), new Color(0.14f, 0.72f, 0.36f), Color.white, 2f);
-            openPetBtn.AddComponent<Button>().onClick.AddListener(() => {
-                Close();
-                var petUi = FindObjectOfType<DragonHeraPetUI>();
-                if (petUi == null) petUi = gameObject.AddComponent<DragonHeraPetUI>();
-                petUi.Open(_canvas.transform);
-            });
-            Label(openPetBtn.transform, "XEM PET 3D", 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            MakeIconActionBtn(right.transform, "XUẤT CHIẾN", "Pokedex/BagIcons/item_25", "swords",
+                new Vector2(0.565f, 0.03f), new Vector2(0.765f, 0.15f), new Color(0.14f, 0.68f, 0.36f), () =>
+                {
+                    MubiMusicManager.Instance?.PlaySFX("sfx_click");
+                    MubiCommandBridge.SendCommand("/xuatchien " + _lastHatchedSlug, "Đã xuất chiến " + _lastHatchedName);
+                });
+
+            MakeIconActionBtn(right.transform, "POKÉDEX 3D", "Pokedex/UI/pdx_btn_pokeball_gold", "pokeball",
+                new Vector2(0.78f, 0.03f), new Vector2(0.975f, 0.15f), new Color(0.14f, 0.48f, 0.88f), () =>
+                {
+                    var petUi = DragonHeraPetUI.Instance ?? FindObjectOfType<DragonHeraPetUI>();
+                    if (petUi == null) petUi = gameObject.AddComponent<DragonHeraPetUI>();
+                    petUi.Open(_canvas.transform);
+                });
         }
 
-        void BuildChestCard(Transform parent, int row, string title, string desc, Color theme, int chestType)
+        void BuildEggTierCard(Transform parent, int row, EggTierDef tier)
         {
-            float y1 = 0.96f - row * 0.32f;
-            float y0 = y1 - 0.29f;
-            var card = Box(parent, new Vector2(0.03f, y0), new Vector2(0.97f, y1), new Color(0.06f, 0.22f, 0.40f), theme, 2f);
+            float step = 0.192f;
+            float y1 = 0.98f - row * step;
+            float y0 = y1 - 0.175f;
+            var card = Box(parent, new Vector2(0.025f, y0), new Vector2(0.975f, y1), new Color(0.05f, 0.17f, 0.32f, 0.98f), tier.glowColor, 2.2f);
 
-            var t = Label(card.transform, title, 15, FontStyle.Bold, new Color(1f, 0.93f, 0.42f), TextAnchor.UpperLeft);
-            SetAnchor(t.rectTransform, new Vector2(0.04f, 0.70f), new Vector2(0.96f, 0.94f));
+            // Egg Icon slot with glowing border
+            var iconBox = Box(card.transform, new Vector2(0.02f, 0.10f), new Vector2(0.175f, 0.90f), new Color(0.03f, 0.10f, 0.22f), tier.glowColor, 1.8f);
+            Texture2D eggTex = PokeUiIconHelper.GetIconTexture(null, "egg", tier.glowColor);
+            AddIconChild(iconBox.transform, eggTex, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f));
 
-            var d = Label(card.transform, desc, 12, FontStyle.Normal, Color.white, TextAnchor.UpperLeft);
-            SetAnchor(d.rectTransform, new Vector2(0.04f, 0.36f), new Vector2(0.96f, 0.70f));
+            // Tier Badge + Title + Description
+            var t = Label(card.transform, tier.title, 13, FontStyle.Bold, tier.glowColor, TextAnchor.UpperLeft);
+            SetAnchor(t.rectTransform, new Vector2(0.195f, 0.56f), new Vector2(0.68f, 0.93f));
 
-            var b1 = Box(card.transform, new Vector2(0.04f, 0.07f), new Vector2(0.47f, 0.32f), theme, Color.white, 1.5f);
-            b1.AddComponent<Button>().onClick.AddListener(() => OpenChest(chestType, 1));
-            Label(b1.transform, "MỞ x1", 14, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            var d = Label(card.transform, tier.desc, 10, FontStyle.Normal, new Color(0.90f, 0.95f, 1f), TextAnchor.UpperLeft);
+            SetAnchor(d.rectTransform, new Vector2(0.195f, 0.10f), new Vector2(0.68f, 0.55f));
 
-            var b10 = Box(card.transform, new Vector2(0.53f, 0.07f), new Vector2(0.96f, 0.32f), new Color(1f, 0.62f, 0.08f), Color.white, 1.5f);
-            b10.AddComponent<Button>().onClick.AddListener(() => OpenChest(chestType, 10));
-            Label(b10.transform, "MỞ x10", 14, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            // Ấp Trứng x1 & x10 buttons with Egg icon
+            int capturedRow = row;
+            MakeIconActionBtn(card.transform, "ẤP x1", null, "egg",
+                new Vector2(0.695f, 0.52f), new Vector2(0.975f, 0.91f), tier.glowColor * 0.78f,
+                () => HatchEggTier(capturedRow, 1), 11);
+
+            MakeIconActionBtn(card.transform, "ẤP x10", null, "star",
+                new Vector2(0.695f, 0.09f), new Vector2(0.975f, 0.48f), new Color(0.94f, 0.54f, 0.08f),
+                () => HatchEggTier(capturedRow, 10), 11);
         }
 
-        void OpenChest(int chestType, int count)
+        void HatchEggTier(int tierIdx, int count)
         {
+            tierIdx = Mathf.Clamp(tierIdx, 0, EggTiers.Length - 1);
+            var tier = EggTiers[tierIdx];
+
             for (int i = _resultGrid.childCount - 1; i >= 0; i--)
                 Destroy(_resultGrid.GetChild(i).gameObject);
 
             _totalOpened += count;
             for (int i = 0; i < count; i++)
             {
-                string label; string badge; Color col;
-                if (chestType == 0)
-                {
-                    var p = PetPool16[UnityEngine.Random.Range(0, PetPool16.Length)];
-                    _unlockedPets.Add(p.id);
-                    label = p.name;
-                    badge = p.rarity;
-                    col = p.col;
-                }
-                else if (chestType == 1)
+                string label; string badge; Color col; Texture2D portrait;
+                float r = UnityEngine.Random.value;
+
+                if (tierIdx >= 3 && r < 0.25f)
                 {
                     int qty = UnityEngine.Random.Range(5, 16);
+                    if (tierIdx == 4) { _phienSangThe += 1; label = "Phiến Sáng Thế\nArceus x1"; badge = "THẦN THOẠI"; col = new Color(1f, 0.90f, 0.25f); portrait = PokeUiIconHelper.GetIconTexture("Pokedex/BagIcons/item_06", "star", col); }
+                    else { _shardCongHuong += qty; label = $"Sticker Cộng Hưởng\nx{qty} (3961)"; badge = "CỘNG HƯỞNG"; col = new Color(0.84f, 0.36f, 1f); portrait = PokeUiIconHelper.GetIconTexture("Pokedex/UI/pdx_badge_synergy", "shard", col); }
+                }
+                else if (tierIdx == 2 && r < 0.25f)
+                {
+                    int qty = UnityEngine.Random.Range(5, 15);
                     _shardBaChu += qty;
-                    label = $"Mảnh Sticker\nBá Chủ x{qty}\n(ID 3960)";
+                    label = $"Sticker Bá Chủ\nx{qty} (3960)";
                     badge = "BÁ CHỦ";
                     col = new Color(1f, 0.58f, 0.14f);
+                    portrait = PokeUiIconHelper.GetIconTexture("Pokedex/UI/pdx_badge_overlord", "shard", col);
                 }
                 else
                 {
-                    float r = UnityEngine.Random.value;
-                    if (r < 0.45f)
-                    {
-                        int qty = UnityEngine.Random.Range(5, 12);
-                        _shardCongHuong += qty;
-                        label = $"Mảnh Sticker\nCộng Hưởng x{qty}\n(ID 3961)";
-                        badge = "CỘNG HƯỞNG";
-                        col = new Color(0.82f, 0.38f, 1f);
-                    }
-                    else if (r < 0.72f)
-                    {
-                        _phienSangThe += 1;
-                        label = "Phiến Sáng Thế\nArceus x1\n(ID 3917)";
-                        badge = "SIÊU HIẾM";
-                        col = new Color(1f, 0.90f, 0.25f);
-                    }
-                    else
-                    {
-                        int megaId = UnityEngine.Random.Range(3950, 3954);
-                        string megaName = megaId == 3950 ? "Đá Mega Thủy" : megaId == 3951 ? "Đá Mega Hỏa" : megaId == 3952 ? "Đá Mega Thảo" : "Lõi Zygarde";
-                        label = $"{megaName}\nx1\n(ID {megaId})";
-                        badge = "ĐỆ TỬ MEGA";
-                        col = new Color(0.22f, 0.90f, 0.78f);
-                    }
+                    var p = PetPool16[UnityEngine.Random.Range(0, PetPool16.Length)];
+                    _unlockedPets.Add(p.slug);
+                    _lastHatchedSlug = p.slug;
+                    _lastHatchedName = p.name;
+                    label = p.name;
+                    badge = p.rarity;
+                    col = p.col;
+                    portrait = Resources.Load<Texture2D>("Pokedex/Heads/" + p.slug) ?? PokeUiIconHelper.GetIconTexture(null, "pokeball", col);
                 }
 
-                var tile = Box(_resultGrid, Vector2.zero, Vector2.one, new Color(0.08f, 0.24f, 0.46f), col, 2.2f);
-                var bTxt = Label(tile.transform, badge, 10, FontStyle.Bold, col, TextAnchor.UpperCenter);
-                SetAnchor(bTxt.rectTransform, new Vector2(0.04f, 0.74f), new Vector2(0.96f, 0.96f));
-                var nTxt = Label(tile.transform, label, 12, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-                SetAnchor(nTxt.rectTransform, new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.74f));
+                var tile = Box(_resultGrid, Vector2.zero, Vector2.one, new Color(0.06f, 0.20f, 0.38f, 0.98f), col, 2.2f);
+
+                // Top rarity pill
+                var bStrip = Box(tile.transform, new Vector2(0.04f, 0.78f), new Vector2(0.96f, 0.96f), new Color(0.02f, 0.08f, 0.18f, 0.85f), col, 1f);
+                Label(bStrip.transform, badge, 9, FontStyle.Bold, col, TextAnchor.MiddleCenter);
+
+                // Crisp Pet/Reward Portrait
+                AddIconChild(tile.transform, portrait, new Vector2(0.18f, 0.28f), new Vector2(0.82f, 0.76f));
+
+                // Name strip
+                var nTxt = Label(tile.transform, label, 10, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                SetAnchor(nTxt.rectTransform, new Vector2(0.04f, 0.03f), new Vector2(0.96f, 0.28f));
             }
 
-            _resultHeaderText.text = $"ĐÃ MỞ THÀNH CÔNG x{count} RƯƠNG! (Gửi lệnh đồng bộ server)";
-            _statsText.text = $"Đã mở: {_totalOpened} rương  |  Pet mở khoá: {_unlockedPets.Count}/16  |  Bá Chủ: {_shardBaChu}  |  Cộng Hưởng: {_shardCongHuong}  |  Phiến: {_phienSangThe}";
+            _resultHeaderText.text = $"ĐÃ ẤP x{count} {tier.title.ToUpper()} THÀNH CÔNG!";
+            _statsText.text = $"Đã ấp: {_totalOpened} trứng  |  Pet: {_unlockedPets.Count}/16  |  Bá Chủ: {_shardBaChu}  |  CH: {_shardCongHuong}  |  Phiến: {_phienSangThe}";
 
-            MubiMusicManager.Instance?.PlaySFX(chestType == 2 ? "sfx_evolve" : "sfx_claim");
-            MubiSkillVFXManager.Instance?.PlaySkillBurst("chest_" + chestType, new Vector2(0.68f, 0.50f), new Color(1f, 0.88f, 0.30f));
-            try { MubiCommandBridge.SendCommand($"pet_chest_open:{chestType}:{count}"); } catch { }
+            MubiMusicManager.Instance?.PlaySFX(tierIdx >= 3 ? "sfx_evolve" : "sfx_claim");
+            MubiSkillVFXManager.Instance?.PlaySkillBurst("egg_" + tier.itemId, new Vector2(0.68f, 0.50f), tier.glowColor);
+            try { MubiCommandBridge.SendCommand($"pet_egg_hatch:{tier.itemId}:{count}", $"Ấp {tier.title} x{count}"); } catch { }
+        }
+
+        static void MakeIconActionBtn(Transform parent, string label, string resPath, string fallbackKind, Vector2 min, Vector2 max, Color bg, UnityEngine.Events.UnityAction onClick, int fontSize = 13)
+        {
+            var go = Box(parent, min, max, bg, Color.white, 1.5f);
+            go.AddComponent<Button>().onClick.AddListener(onClick);
+            AddIconChild(go.transform, PokeUiIconHelper.GetIconTexture(resPath, fallbackKind, bg), new Vector2(0.05f, 0.14f), new Vector2(0.28f, 0.86f));
+            var lbl = Label(go.transform, label, fontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            SetAnchor(lbl.rectTransform, new Vector2(0.28f, 0.04f), new Vector2(0.96f, 0.96f));
+        }
+
+        static void AddIconChild(Transform parent, Texture2D tex, Vector2 aMin, Vector2 aMax)
+        {
+            if (tex == null) return;
+            var go = new GameObject("Icon", typeof(RectTransform), typeof(RawImage));
+            go.transform.SetParent(parent, false);
+            var ri = go.GetComponent<RawImage>();
+            ri.texture = tex;
+            ri.raycastTarget = false;
+            SetAnchor(ri.rectTransform, aMin, aMax);
         }
 
         static GameObject Box(Transform parent, Vector2 aMin, Vector2 aMax, Color bg, Color border, float thick)
@@ -260,7 +312,7 @@ namespace MubiPokemonUI
             var go = new GameObject("Txt"); go.transform.SetParent(p, false);
             var t = go.AddComponent<Text>();
             t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf") ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
-            t.text = s; t.fontSize = sz; t.fontStyle = st; t.color = c; t.alignment = al;
+            t.text = s; t.fontSize = sz; t.fontStyle = st; t.color = c; t.alignment = al; t.raycastTarget = false;
             Stretch(t.rectTransform);
             return t;
         }

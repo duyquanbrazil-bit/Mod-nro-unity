@@ -82,17 +82,24 @@ namespace MubiPokemonUI
             BuildArenaWorld();
             BuildArenaUI();
             _root.SetActive(false);
-            _arenaWorldRoot.SetActive(false);
+            SetArenaRenderActive(false);
+        }
+
+        void OnDestroy()
+        {
+            SetArenaRenderActive(false);
+            if (_arenaWorldRoot != null) Destroy(_arenaWorldRoot);
+            if (Instance == this) Instance = null;
         }
 
         public static void OpenArena3v3()
         {
+            PokeUiIconHelper.BeginOpenModal("PokeArena25DController");
             if (Instance == null)
             {
                 var go = new GameObject("PokeArena25DController");
                 Instance = go.AddComponent<PokeArena25DController>();
             }
-            try { MubiCommandBridge.CloseLegacyNroPanel(); } catch { }
             Instance.StartNewBattle();
         }
 
@@ -100,9 +107,65 @@ namespace MubiPokemonUI
         {
             if (Instance == null) return;
             if (Instance._battleLoopCo != null) Instance.StopCoroutine(Instance._battleLoopCo);
-            Instance._root.SetActive(false);
-            Instance._arenaWorldRoot.SetActive(false);
+            if (Instance._root != null) Instance._root.SetActive(false);
+            Instance.SetArenaRenderActive(false);
             MubiMusicManager.Instance?.PlayBGM("bgm_town");
+            PokeUiIconHelper.OnModalClosed();
+        }
+
+        public void ForceDisableArenaCamera()
+        {
+            SetArenaRenderActive(false);
+        }
+
+        private void SetArenaRenderActive(bool active)
+        {
+            if (active)
+            {
+                if (_arenaWorldRoot != null) _arenaWorldRoot.SetActive(true);
+                if (_arenaRT == null)
+                {
+                    int rtW = Application.isMobilePlatform ? Mathf.Clamp(Screen.width, 960, 1280) : Mathf.Clamp(Screen.width, 1280, 1920);
+                    int rtH = Application.isMobilePlatform ? Mathf.Clamp(Screen.height, 540, 720) : Mathf.Clamp(Screen.height, 720, 1080);
+                    int aa = (Application.isMobilePlatform || QualitySettings.antiAliasing == 0) ? 1 : 2;
+                    _arenaRT = new RenderTexture(rtW, rtH, 24, RenderTextureFormat.ARGB32)
+                    {
+                        name = "PokeArena25D_RT",
+                        antiAliasing = aa,
+                        filterMode = FilterMode.Bilinear
+                    };
+                    _arenaRT.Create();
+                }
+                if (_arenaCam != null)
+                {
+                    _arenaCam.allowMSAA = (_arenaRT.antiAliasing > 1);
+                    _arenaCam.targetTexture = _arenaRT;
+                    _arenaCam.enabled = true;
+                }
+                if (_arenaViewport != null)
+                {
+                    _arenaViewport.texture = _arenaRT;
+                }
+            }
+            else
+            {
+                if (_arenaCam != null)
+                {
+                    _arenaCam.enabled = false;
+                    _arenaCam.targetTexture = null;
+                }
+                if (_arenaViewport != null)
+                {
+                    _arenaViewport.texture = null;
+                }
+                if (_arenaRT != null)
+                {
+                    _arenaRT.Release();
+                    Destroy(_arenaRT);
+                    _arenaRT = null;
+                }
+                if (_arenaWorldRoot != null) _arenaWorldRoot.SetActive(false);
+            }
         }
 
         void BuildArenaWorld()
@@ -111,7 +174,7 @@ namespace MubiPokemonUI
             _arenaWorldRoot.transform.position = new Vector3(0f, -500f, 0f);
             DontDestroyOnLoad(_arenaWorldRoot);
 
-            // 2.5D Perspective Camera (Full HD 4x MSAA)
+            // 2.5D Perspective Camera (disabled until Arena modal opens so zero background GPU cost)
             var camGo = new GameObject("Arena25D_Camera");
             camGo.transform.SetParent(_arenaWorldRoot.transform, false);
             camGo.transform.localPosition = _camBasePos;
@@ -122,15 +185,9 @@ namespace MubiPokemonUI
             _arenaCam.backgroundColor = new Color(0.03f, 0.06f, 0.14f, 1f);
             _arenaCam.nearClipPlane = 0.2f;
             _arenaCam.farClipPlane = 120f;
-
-            _arenaRT = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32)
-            {
-                name = "PokeArena25D_RT",
-                antiAliasing = 4,
-                filterMode = FilterMode.Trilinear
-            };
-            _arenaRT.Create();
-            _arenaCam.targetTexture = _arenaRT;
+            _arenaCam.allowMSAA = false;
+            _arenaCam.targetTexture = null;
+            _arenaCam.enabled = false;
 
             // Key & Rim Lights for crisp 3D depth
             var keyLightGo = new GameObject("KeyLight");
@@ -264,7 +321,7 @@ namespace MubiPokemonUI
             ClearDynamicBattleObjects();
 
             _root.SetActive(true);
-            _arenaWorldRoot.SetActive(true);
+            SetArenaRenderActive(true);
             _resultOverlay.SetActive(false);
             _roundCount = 1;
 

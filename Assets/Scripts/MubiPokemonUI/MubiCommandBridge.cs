@@ -15,9 +15,6 @@ namespace MubiPokemonUI
 
         private static MethodInfo _serviceGi;
         private static MethodInfo _serviceChat;
-        private static FieldInfo _gameScrStarted;
-        private static MethodInfo _chatTfGi;
-        private static FieldInfo _chatTfIsShow;
         private static FieldInfo _panelField;
         private static FieldInfo _panelIsShow;
         private static bool _resolved;
@@ -46,17 +43,6 @@ namespace MubiPokemonUI
                 _serviceChat = svc.GetMethod("chat", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(string) }, null);
             }
 
-            Type gs = FindType("GameScr");
-            if (gs != null)
-                _gameScrStarted = gs.GetField("isGameStarted", BindingFlags.Public | BindingFlags.Static);
-
-            Type ctf = FindType("ChatTextField");
-            if (ctf != null)
-            {
-                _chatTfGi = ctf.GetMethod("gI", BindingFlags.Public | BindingFlags.Static);
-                _chatTfIsShow = ctf.GetField("isShow", BindingFlags.Public | BindingFlags.Instance);
-            }
-
             Type gc = FindType("GameCanvas");
             if (gc != null)
             {
@@ -68,28 +54,18 @@ namespace MubiPokemonUI
 
         public static bool ShouldShowHud()
         {
-            EnsureResolved();
             try
             {
-                if (GameCanvas.currentScreen == null || GameScr.instance == null || GameCanvas.currentScreen != GameScr.instance)
+                if (GameCanvas.currentScreen == null || GameScr.instance == null)
+                    return false;
+                if (GameCanvas.currentScreen != GameScr.gI())
                     return false;
                 if (GameCanvas.isLoading || Char.myCharz() == null)
                     return false;
-                if (_gameScrStarted != null)
-                {
-                    bool started = (bool)_gameScrStarted.GetValue(null);
-                    if (!started) return false;
-                }
-                if (_chatTfGi != null && _chatTfIsShow != null)
-                {
-                    object ctfObj = _chatTfGi.Invoke(null, null);
-                    if (ctfObj != null && (bool)_chatTfIsShow.GetValue(ctfObj)) return false;
-                }
-                if (_panelField != null && _panelIsShow != null)
-                {
-                    object pObj = _panelField.GetValue(null);
-                    if (pObj != null && (bool)_panelIsShow.GetValue(pObj)) return false;
-                }
+                if (GameCanvas.panel != null && GameCanvas.panel.isShow)
+                    return false;
+                if (ChatTextField.gI().isShow)
+                    return false;
                 return true;
             }
             catch
@@ -135,19 +111,35 @@ namespace MubiPokemonUI
 
         public static void CloseLegacyNroPanel()
         {
-            EnsureResolved();
             try
             {
-                if (_panelField != null)
+                if (GameCanvas.panel != null && GameCanvas.panel.isShow)
                 {
-                    object panel = _panelField.GetValue(null);
-                    if (panel != null && _panelIsShow != null)
-                    {
-                        _panelIsShow.SetValue(panel, false);
-                    }
+                    GameCanvas.panel.hide();
+                    GameCanvas.panel.isShow = false;
+                }
+                if (GameCanvas.panel2 != null && GameCanvas.panel2.isShow)
+                {
+                    GameCanvas.panel2.hide();
+                    GameCanvas.panel2.isShow = false;
                 }
             }
-            catch { }
+            catch
+            {
+                EnsureResolved();
+                try
+                {
+                    if (_panelField != null)
+                    {
+                        object panel = _panelField.GetValue(null);
+                        if (panel != null && _panelIsShow != null)
+                        {
+                            _panelIsShow.SetValue(panel, false);
+                        }
+                    }
+                }
+                catch { }
+            }
         }
     }
 }

@@ -63,13 +63,25 @@ namespace PokeMaster.UI
         public static Pokedex3DStageController Instance { get; private set; }
         public RenderTexture StageRenderTexture => _renderTexture;
 
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(this);
+                return;
+            }
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+        }
+
         public void Initialize()
         {
             Instance = this;
+            if (_stageRoot != null)
+                return;
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnAnySceneLoaded;
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnAnySceneLoaded;
             BuildStageEnvironment();
-            EnsureRenderTexture();
             SetStageActive(false);
         }
 
@@ -98,10 +110,41 @@ namespace PokeMaster.UI
 
         public void SetStageActive(bool active)
         {
-            if (_stageRoot != null)
-                _stageRoot.gameObject.SetActive(active);
             if (active)
+            {
+                if (_stageRoot == null)
+                    Initialize();
+                if (_stageRoot != null)
+                    _stageRoot.gameObject.SetActive(true);
                 EnsureRenderTexture();
+                if (_stageCamera != null)
+                {
+                    _stageCamera.targetTexture = _renderTexture;
+                    _stageCamera.enabled = (_renderTexture != null);
+                }
+            }
+            else
+            {
+                if (_stageCamera != null)
+                {
+                    _stageCamera.enabled = false;
+                    _stageCamera.targetTexture = null;
+                }
+                ReleaseRenderTexture();
+                if (_stageRoot != null)
+                    _stageRoot.gameObject.SetActive(false);
+            }
+        }
+
+        private void ReleaseRenderTexture()
+        {
+            if (_renderTexture != null)
+            {
+                if (_stageCamera != null) _stageCamera.targetTexture = null;
+                _renderTexture.Release();
+                SafeDestroy(_renderTexture);
+                _renderTexture = null;
+            }
         }
 
         public void ResetTurntableYaw(float yaw = -28f)
@@ -125,6 +168,8 @@ namespace PokeMaster.UI
 
         public bool ShowPokemonModel(string modelKey, string rarity = "", string[] elements = null, string baseTier = "")
         {
+            if (_turntableRoot == null)
+                Initialize();
             if (_turntableRoot == null)
                 return false;
 
@@ -975,8 +1020,14 @@ namespace PokeMaster.UI
 
         private void EnsureRenderTexture()
         {
-            int w = Mathf.Clamp(Mathf.Max(Screen.width, 1920), 1920, 3840);
-            int h = Mathf.Clamp(Mathf.Max(Screen.height, 1080), 1080, 2160);
+            bool lowMemOrMobile = Application.isMobilePlatform || QualitySettings.antiAliasing == 0;
+            int w = lowMemOrMobile
+                ? Mathf.Clamp(Screen.width, 720, 1280)
+                : Mathf.Clamp(Mathf.Max(Screen.width, 1920), 1920, 3840);
+            int h = lowMemOrMobile
+                ? Mathf.Clamp(Screen.height, 480, 720)
+                : Mathf.Clamp(Mathf.Max(Screen.height, 1080), 1080, 2160);
+            int aa = lowMemOrMobile ? 1 : 4;
             if (_renderTexture != null && (_renderTexture.width != w || _renderTexture.height != h))
             {
                 if (_stageCamera != null) _stageCamera.targetTexture = null;
@@ -989,13 +1040,16 @@ namespace PokeMaster.UI
                 _renderTexture = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32)
                 {
                     name = "Pokedex3DStage_RT",
-                    antiAliasing = 4,
-                    filterMode = FilterMode.Trilinear,
+                    antiAliasing = aa,
+                    filterMode = lowMemOrMobile ? FilterMode.Bilinear : FilterMode.Trilinear,
                     hideFlags = HideFlags.DontSaveInEditor | HideFlags.DontSaveInBuild,
                 };
                 _renderTexture.Create();
                 if (_stageCamera != null)
+                {
+                    _stageCamera.allowMSAA = (aa > 1);
                     _stageCamera.targetTexture = _renderTexture;
+                }
             }
         }
 
@@ -1253,7 +1307,9 @@ namespace PokeMaster.UI
             _stageCamera.fieldOfView = DefaultFov;
             _stageCamera.nearClipPlane = 0.2f;
             _stageCamera.farClipPlane = 45f;
-            _stageCamera.allowMSAA = true;
+            _stageCamera.allowMSAA = false;
+            _stageCamera.targetTexture = null;
+            _stageCamera.enabled = false;
         }
 
         private static Transform CreateDisc(string name, Transform parent, Vector3 pos, float diameter, Material mat)
@@ -1547,14 +1603,16 @@ namespace PokeMaster.UI
         private void OnDestroy()
         {
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnAnySceneLoaded;
-            if (_renderTexture != null)
+            if (_stageCamera != null)
             {
-                if (_stageCamera != null) _stageCamera.targetTexture = null;
-                _renderTexture.Release();
-                SafeDestroy(_renderTexture);
+                _stageCamera.enabled = false;
+                _stageCamera.targetTexture = null;
             }
+            ReleaseRenderTexture();
             if (_stageRoot != null)
                 SafeDestroy(_stageRoot.gameObject);
+            if (Instance == this)
+                Instance = null;
         }
     }
 }

@@ -22,8 +22,8 @@ namespace MubiPokemonUI
             Instance = this;
             DontDestroyOnLoad(gameObject);
 
-            // Enforce crisp Ultra-HD rendering globally on Android/PC
-            QualitySettings.antiAliasing = 4;
+            // Keep MSAA disabled for smooth 60 FPS on Android
+            QualitySettings.antiAliasing = 0;
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
             QualitySettings.globalTextureMipmapLimit = 0;
 
