@@ -98,7 +98,9 @@ namespace MubiPokemonUI
             // Fullscreen HD floating sky ruins BG
             var bgGo = new GameObject("CharSelectBG"); bgGo.transform.SetParent(_root.transform, false);
             var bgImg = bgGo.AddComponent<RawImage>();
-            bgImg.texture = Resources.Load<Texture2D>("Pokedex/BG/char_select_bg") ?? Resources.Load<Texture2D>("Pokedex/BG/mubi_login_bg");
+            bgImg.texture = Resources.Load<Texture2D>("Pokedex/BG/char_select_bg")
+                         ?? Resources.Load<Texture2D>("Pokedex/Backgrounds/mubi_login_bg")
+                         ?? Resources.Load<Texture2D>("Pokedex/BG/mubi_login_bg");
             Stretch(bgImg.rectTransform);
 
             // Top-center: Orange "NHÂN VẬT" ribbon + Region Banner

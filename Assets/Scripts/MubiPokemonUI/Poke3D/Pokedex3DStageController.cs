@@ -878,13 +878,29 @@ namespace PokeMaster.UI
 
         private static Material CreatePokemonMaterial(Texture2D tex, byte alphaMode, string modelKey = "", string rarity = "", string baseTier = "")
         {
-            if (_pokemonLitShader == null)
+            if (_pokemonLitShader == null || !_pokemonLitShader.isSupported)
             {
-                _pokemonLitShader = Resources.Load<Shader>("Pokedex/PokedexPokemonLit")
-                                    ?? Shader.Find("PokeMaster/PokedexPokemonLit")
-                                    ?? Shader.Find("Universal Render Pipeline/Lit")
-                                    ?? Shader.Find("Universal Render Pipeline/Simple Lit")
-                                    ?? Shader.Find("Standard");
+                bool isUrp = GraphicsSettings.currentRenderPipeline != null;
+                if (isUrp)
+                {
+                    _pokemonLitShader = FindSupportedShader(
+                        Resources.Load<Shader>("Pokedex/PokedexPokemonLit"),
+                        Shader.Find("PokeMaster/PokedexPokemonLit"),
+                        Shader.Find("Universal Render Pipeline/Lit"),
+                        Shader.Find("Universal Render Pipeline/Simple Lit"),
+                        Resources.Load<Shader>("Shaders/PokeBuiltinLit"),
+                        Shader.Find("Standard"),
+                        Shader.Find("Sprites/Default"));
+                }
+                else
+                {
+                    _pokemonLitShader = FindSupportedShader(
+                        Resources.Load<Shader>("Shaders/PokeBuiltinLit"),
+                        Shader.Find("PokeMaster/PokeBuiltinLit"),
+                        Shader.Find("Standard"),
+                        Shader.Find("Mobile/Diffuse"),
+                        Shader.Find("Sprites/Default"));
+                }
             }
             var mat = new Material(_pokemonLitShader);
             if (tex != null)
@@ -999,6 +1015,7 @@ namespace PokeMaster.UI
                 if (mat.HasProperty("_DstBlendAlpha")) mat.SetFloat("_DstBlendAlpha", (float)BlendMode.One);
                 if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(1.30f, 1.30f, 1.30f, 1f));
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", new Color(1.30f, 1.30f, 1.30f, 1f));
                 if (mat.HasProperty("_RimStrength")) mat.SetFloat("_RimStrength", 0f);
                 if (mat.HasProperty("_GroundGlowStrength")) mat.SetFloat("_GroundGlowStrength", 0f);
                 mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
@@ -1570,9 +1587,32 @@ namespace PokeMaster.UI
             return tex;
         }
 
+        private static Shader FindSupportedShader(params Shader[] candidates)
+        {
+            if (candidates != null)
+            {
+                for (int i = 0; i < candidates.Length; i++)
+                {
+                    if (candidates[i] != null && candidates[i].isSupported)
+                        return candidates[i];
+                }
+            }
+            return Shader.Find("Sprites/Default");
+        }
+
         private static Material CreateStageUnlitMaterial(Texture2D tex, Color col, bool transparent, bool additive)
         {
-            Shader sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Transparent") ?? Shader.Find("Sprites/Default");
+            bool isUrp = GraphicsSettings.currentRenderPipeline != null;
+            Shader sh = isUrp
+                ? FindSupportedShader(
+                    Shader.Find("Universal Render Pipeline/Unlit"),
+                    Resources.Load<Shader>("Shaders/PokeBuiltinVFX"),
+                    Shader.Find("Sprites/Default"))
+                : FindSupportedShader(
+                    Resources.Load<Shader>("Shaders/PokeBuiltinVFX"),
+                    Shader.Find("PokeMaster/PokeBuiltinVFX"),
+                    Shader.Find("Unlit/Transparent"),
+                    Shader.Find("Sprites/Default"));
             var mat = new Material(sh);
             if (tex != null)
             {
@@ -1581,6 +1621,8 @@ namespace PokeMaster.UI
             }
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
             if (mat.HasProperty("_Color")) mat.SetColor("_Color", col);
+            if (mat.HasProperty("_Intensity")) mat.SetFloat("_Intensity", 1f);
+            if (mat.HasProperty("_IsAdditive")) mat.SetFloat("_IsAdditive", additive ? 1f : 0f);
             if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
 
             if (transparent)
@@ -1588,7 +1630,6 @@ namespace PokeMaster.UI
                 if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
                 if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
                 if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", additive ? (float)BlendMode.One : (float)BlendMode.OneMinusSrcAlpha);
-                // Keep destination alpha = 1 so semi-transparent hologram rings NEVER punch holes in RenderTexture alpha!
                 if (mat.HasProperty("_SrcBlendAlpha")) mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.Zero);
                 if (mat.HasProperty("_DstBlendAlpha")) mat.SetFloat("_DstBlendAlpha", (float)BlendMode.One);
                 if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
@@ -1596,6 +1637,13 @@ namespace PokeMaster.UI
                 mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
                 if (additive)
                     mat.EnableKeyword("_ALPHABLEND_ON");
+            }
+            else
+            {
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.One);
+                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.Zero);
+                if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 1f);
+                mat.renderQueue = (int)RenderQueue.Geometry;
             }
             return mat;
         }

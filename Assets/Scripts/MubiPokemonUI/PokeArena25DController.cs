@@ -182,7 +182,7 @@ namespace MubiPokemonUI
             _arenaCam = camGo.AddComponent<Camera>();
             _arenaCam.fieldOfView = 36f;
             _arenaCam.clearFlags = CameraClearFlags.SolidColor;
-            _arenaCam.backgroundColor = new Color(0.03f, 0.06f, 0.14f, 1f);
+            _arenaCam.backgroundColor = new Color(0.03f, 0.06f, 0.14f, 0f);
             _arenaCam.nearClipPlane = 0.2f;
             _arenaCam.farClipPlane = 120f;
             _arenaCam.allowMSAA = false;
@@ -204,17 +204,25 @@ namespace MubiPokemonUI
             floor.transform.SetParent(_arenaWorldRoot.transform, false);
             floor.transform.localPosition = new Vector3(0f, -0.25f, 0f);
             floor.transform.localScale = new Vector3(13.5f, 0.25f, 8.2f);
-            var floorMat = new Material(Shader.Find("Standard") ?? Shader.Find("Unlit/Texture"));
+            var floorShader = Resources.Load<Shader>("Shaders/PokeBuiltinLit")
+                           ?? Shader.Find("Standard")
+                           ?? Shader.Find("Sprites/Default");
+            var floorMat = new Material(floorShader);
             var groundTex = Resources.Load<Texture2D>("Pokedex/Terrain/poke_ground_cosmic")
                          ?? Resources.Load<Texture2D>("Pokedex/Terrain/poke_ground_meadow");
             if (groundTex != null)
             {
-                groundTex.filterMode = FilterMode.Trilinear;
-                groundTex.anisoLevel = 16;
+                groundTex.filterMode = FilterMode.Bilinear;
                 floorMat.mainTexture = groundTex;
                 floorMat.mainTextureScale = new Vector2(4f, 3f);
+                if (floorMat.HasProperty("_BaseColor")) floorMat.SetColor("_BaseColor", Color.white);
+                if (floorMat.HasProperty("_Color")) floorMat.SetColor("_Color", Color.white);
             }
-            else floorMat.color = new Color(0.10f, 0.16f, 0.28f);
+            else
+            {
+                if (floorMat.HasProperty("_BaseColor")) floorMat.SetColor("_BaseColor", new Color(0.10f, 0.16f, 0.28f));
+                if (floorMat.HasProperty("_Color")) floorMat.SetColor("_Color", new Color(0.10f, 0.16f, 0.28f));
+            }
             floor.GetComponent<Renderer>().material = floorMat;
         }
 
@@ -228,6 +236,7 @@ namespace MubiPokemonUI
             var scaler = cgo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720);
+            scaler.matchWidthOrHeight = 0.5f;
             cgo.AddComponent<GraphicRaycaster>();
 
             _root = new GameObject("ArenaRoot");
@@ -238,8 +247,10 @@ namespace MubiPokemonUI
             var bgGo = new GameObject("ArenaSky");
             bgGo.transform.SetParent(_root.transform, false);
             var bgImg = bgGo.AddComponent<RawImage>();
-            bgImg.texture = Resources.Load<Texture2D>("Pokedex/BG/mubi_map_sky_bg");
-            bgImg.color = new Color(0.55f, 0.65f, 0.85f, 1f);
+            bgImg.texture = Resources.Load<Texture2D>("Pokedex/Backgrounds/mubi_map_sky_bg")
+                         ?? Resources.Load<Texture2D>("Pokedex/BG/mubi_map_sky_bg");
+            bgImg.color = bgImg.texture != null ? new Color(0.65f, 0.74f, 0.92f, 1f) : new Color(0.05f, 0.10f, 0.22f, 1f);
+            bgImg.raycastTarget = false;
             Stretch(bgImg.rectTransform);
 
             // 2.5D Camera Render Output
@@ -247,6 +258,7 @@ namespace MubiPokemonUI
             vpGo.transform.SetParent(_root.transform, false);
             _arenaViewport = vpGo.AddComponent<RawImage>();
             _arenaViewport.texture = _arenaRT;
+            _arenaViewport.raycastTarget = false;
             Stretch(_arenaViewport.rectTransform);
 
             // Top Bar: Round Info + Speed + Auto + Exit
@@ -315,6 +327,42 @@ namespace MubiPokemonUI
             _resultOverlay.SetActive(false);
         }
 
+        private BattlePet BuildBattlePetFromRoster(int rosterIdx, bool isPlayerSide, int slotIndex)
+        {
+            var entry = DragonHeraPetUI.Roster[Mathf.Clamp(rosterIdx, 0, DragonHeraPetUI.Roster.Length - 1)];
+            var kit = PokePetProgressStore.GetSkillKitForSlug(entry.slug);
+            int formTier = isPlayerSide ? PokePetProgressStore.GetFormTier(entry.slug) : 1;
+            int lv = isPlayerSide ? PokePetProgressStore.GetLevel(entry.slug) : 25;
+            int st = isPlayerSide ? PokePetProgressStore.GetStars(entry.slug) : 2;
+            PokePetProgressStore.ComputeScaledStats(entry, formTier, out int hp, out int atk, out int _, out int spd);
+
+            string[] skNames = new string[4];
+            for (int k = 0; k < 4; k++)
+            {
+                if (kit != null && kit.skills != null && k < kit.skills.Length)
+                    skNames[k] = kit.skills[k].name + (kit.skills[k].isUltimate ? " (NỘ)" : (kit.skills[k].isAoE ? " (AoE)" : ""));
+                else
+                    skNames[k] = "Kỹ năng " + (k + 1);
+            }
+
+            return new BattlePet
+            {
+                id = entry.slug + "|" + (formTier == 0 ? entry.baseModel : entry.apexModel),
+                displayName = $"{entry.name} Lv.{lv}",
+                tierTag = st > 0 ? $"{PokePetProgressStore.GetFormLabel(formTier)} ★{st}" : PokePetProgressStore.GetFormLabel(formTier),
+                element = (entry.elements != null && entry.elements.Length > 0) ? entry.elements[0] : "Light",
+                themeColor = kit != null ? kit.themeColor : new Color(0.30f, 0.82f, 1f),
+                maxHp = Mathf.Max(20000, hp * 180),
+                hp = Mathf.Max(20000, hp * 180),
+                atk = Mathf.Max(4000, atk * 42),
+                speed = Mathf.Max(80, spd / 6),
+                rage = isPlayerSide ? 50 : 40,
+                isPlayerSide = isPlayerSide,
+                slotIndex = slotIndex,
+                skillNames = skNames
+            };
+        }
+
         void StartNewBattle()
         {
             if (_battleLoopCo != null) StopCoroutine(_battleLoopCo);
@@ -325,46 +373,21 @@ namespace MubiPokemonUI
             _resultOverlay.SetActive(false);
             _roundCount = 1;
 
-            // Default 3v3 Iconic Lineups from the Locked 16-Pet Roster
+            // Player's actual 3 Slotted & Upgraded Pets from PokéDex 3D!
             _allies.Clear();
-            _allies.Add(new BattlePet {
-                id = "arceus_sang_the", displayName = "Arceus Sáng Thế", tierTag = "SÁNG THẾ", element = "Light",
-                themeColor = new Color(1f, 0.92f, 0.40f), maxHp = 480000, hp = 480000, atk = 88000, speed = 135, rage = 50,
-                isPlayerSide = true, slotIndex = 0,
-                skillNames = new[] { "Quang Tiễn", "Thiên Giới Trảm", "Ánh Sáng Sáng Thế (AoE)", "PHÁN QUYẾT SÁNG THẾ (NỘ)" }
-            });
-            _allies.Add(new BattlePet {
-                id = "zacian_ba_chu", displayName = "Vua Kiếm Zacian", tierTag = "BÁ CHỦ", element = "Fairy/Steel",
-                themeColor = new Color(0.25f, 0.85f, 1f), maxHp = 420000, hp = 420000, atk = 96000, speed = 148, rage = 40,
-                isPlayerSide = true, slotIndex = 1,
-                skillNames = new[] { "Kiếm Khí", "Thánh Kiếm Xuyên Giáp", "Bão Kiếm Vua Tiên (AoE)", "CỰ THÚ TRẢM BÁ CHỦ (NỘ)" }
-            });
-            _allies.Add(new BattlePet {
-                id = "zamazenta_ba_chu", displayName = "Vua Khiên Zamazenta", tierTag = "BÁ CHỦ", element = "Fighting/Steel",
-                themeColor = new Color(1f, 0.35f, 0.45f), maxHp = 560000, hp = 560000, atk = 74000, speed = 122, rage = 40,
-                isPlayerSide = true, slotIndex = 2,
-                skillNames = new[] { "Húc Khiên", "Thiết Bích Hộ Thân", "Chấn Động Chiến Thần (AoE)", "CỰ THÚ ĐẠN BÁ CHỦ (NỘ)" }
-            });
+            for (int s = 0; s < 3; s++)
+            {
+                int rIdx = PokePetProgressStore.GetTeamSlotRosterIndex(s);
+                _allies.Add(BuildBattlePetFromRoster(rIdx, true, s));
+            }
 
+            // Rival 3 Legendary Bosses
             _enemies.Clear();
-            _enemies.Add(new BattlePet {
-                id = "ultra_necrozma", displayName = "Ultra Necrozma", tierTag = "CỘNG HƯỞNG", element = "Psychic/Dragon",
-                themeColor = new Color(1f, 0.85f, 0.20f), maxHp = 460000, hp = 460000, atk = 86000, speed = 138, rage = 40,
-                isPlayerSide = false, slotIndex = 0,
-                skillNames = new[] { "Lăng Kính Quang", "Quang Tử Pháo", "Thiêu Đốt Bầu Trời (AoE)", "ÁNH SÁNG THIÊU ĐỐT (NỘ)" }
-            });
-            _enemies.Add(new BattlePet {
-                id = "hoopa_ba_chu", displayName = "Overlord Hoopa", tierTag = "BÁ CHỦ", element = "Psychic/Dark",
-                themeColor = new Color(0.82f, 0.32f, 1f), maxHp = 410000, hp = 410000, atk = 92000, speed = 130, rage = 40,
-                isPlayerSide = false, slotIndex = 1,
-                skillNames = new[] { "Vòng Hư Không", "Ảo Ảnh Hỗn Loạn", "Cơn Bão Không Gian (AoE)", "DỊ GIỚI CUỒNG NỘ (NỘ)" }
-            });
-            _enemies.Add(new BattlePet {
-                id = "unova_kyurem", displayName = "Unova Kyurem", tierTag = "CỘNG HƯỞNG", element = "Dragon/Ice",
-                themeColor = new Color(0.30f, 0.78f, 1f), maxHp = 490000, hp = 490000, atk = 82000, speed = 118, rage = 40,
-                isPlayerSide = false, slotIndex = 2,
-                skillNames = new[] { "Long Băng Trảm", "Hơi Thở Băng Lửa", "Bão Tuyết Nguyên Thủy (AoE)", "LONG CHÚA HỢP NHẤT (NỘ)" }
-            });
+            int[] enemyRoster = { 13, 3, 14 }; // Ultra Necrozma, Hoopa, Unova Kyurem
+            for (int s = 0; s < 3; s++)
+            {
+                _enemies.Add(BuildBattlePetFromRoster(enemyRoster[s], false, s));
+            }
 
             Spawn3v3StageUnits();
             MubiMusicManager.Instance?.PlayBGM("bgm_battle");
@@ -398,22 +421,53 @@ namespace MubiPokemonUI
             node.transform.localPosition = localPos;
             node.transform.localRotation = Quaternion.Euler(0f, pet.isPlayerSide ? 90f : -90f, 0f);
 
-            // Pedestal glow ring
+            // Pedestal glow ring using Built-in safe shader
             var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            var ringCol = ring.GetComponent<Collider>();
+            if (ringCol != null) Destroy(ringCol);
             ring.transform.SetParent(node.transform, false);
-            ring.transform.localScale = new Vector3(1.45f, 0.04f, 1.45f);
-            var rMat = new Material(Shader.Find("Unlit/Color") ?? Shader.Find("Standard"));
-            rMat.color = pet.themeColor;
+            ring.transform.localScale = new Vector3(1.55f, 0.035f, 1.55f);
+            var ringShader = Resources.Load<Shader>("Shaders/PokeBuiltinLit") ?? Shader.Find("Sprites/Default");
+            var rMat = new Material(ringShader);
+            if (rMat.HasProperty("_BaseColor")) rMat.SetColor("_BaseColor", pet.themeColor);
+            if (rMat.HasProperty("_Color")) rMat.SetColor("_Color", pet.themeColor);
             ring.GetComponent<Renderer>().material = rMat;
 
-            // Stylized 3D Crystal Avatar Core (auto-replaced when Pokedex3DStageController mesh loader binds)
-            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            body.transform.SetParent(node.transform, false);
-            body.transform.localPosition = new Vector3(0f, 0.95f, 0f);
-            body.transform.localScale = new Vector3(0.85f, 0.95f, 0.85f);
-            var bMat = new Material(Shader.Find("Standard") ?? Shader.Find("Unlit/Color"));
-            bMat.color = pet.themeColor;
-            body.GetComponent<Renderer>().material = bMat;
+            // Load REAL Animated 3D Pokémon Model via Pokedex3DStageController!
+            GameObject spawned3D = null;
+            try
+            {
+                var loader = PokeMaster.UI.Pokedex3DStageController.Instance ?? FindObjectOfType<PokeMaster.UI.Pokedex3DStageController>();
+                if (loader == null)
+                {
+                    var loaderGo = new GameObject("Mubi_CosmicPokedex3DStage");
+                    DontDestroyOnLoad(loaderGo);
+                    loader = loaderGo.AddComponent<PokeMaster.UI.Pokedex3DStageController>();
+                }
+                string modelKey = pet.id != null && pet.id.Contains("|") ? pet.id.Split('|')[1] : "";
+                if (!string.IsNullOrEmpty(modelKey))
+                {
+                    spawned3D = loader.LoadPokemonIntoExternalParent(modelKey, node.transform, 0, pet.tierTag, null, 0.92f);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[PokeArena25D] 3D model load note: " + ex.Message);
+            }
+
+            if (spawned3D == null)
+            {
+                var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                var bodyCol = body.GetComponent<Collider>();
+                if (bodyCol != null) Destroy(bodyCol);
+                body.transform.SetParent(node.transform, false);
+                body.transform.localPosition = new Vector3(0f, 0.95f, 0f);
+                body.transform.localScale = new Vector3(0.85f, 0.95f, 0.85f);
+                var bMat = new Material(ringShader);
+                if (bMat.HasProperty("_BaseColor")) bMat.SetColor("_BaseColor", pet.themeColor);
+                if (bMat.HasProperty("_Color")) bMat.SetColor("_Color", pet.themeColor);
+                body.GetComponent<Renderer>().material = bMat;
+            }
 
             _petNodes[pet] = node.transform;
 

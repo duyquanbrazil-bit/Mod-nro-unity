@@ -10,12 +10,11 @@ namespace MubiPokemonUI
     using Sprite = UnityEngine.Sprite;
 
     /// <summary>
-    /// MUBI PokéDex 3D & Pet Window:
-    /// - Initializes Pokedex3DStageController on Open() and disables 3D Camera + releases RenderTexture on Close()
-    /// - Glowing rarity-framed Pet cards (Thường / Hiếm / SSR / UR / Bá Chủ / Cộng Hưởng)
-    /// - Dynamic Pokémon Element badge icons + HP / ATK / DEF / SPD stat bars
-    /// - Icon-backed action buttons (Xuất chiến, Tiến hóa, Đột phá, Đóng X)
-    /// - Mutual-exclusive modal locking via PokeUiIconHelper
+    /// Full 3D PokéDex, Interactive Pet Upgrade & 4-Skill Showcase Window:
+    /// - Full-color Built-in Pipeline 3D Pokémon models + Cosmic Hologram Stage (drag to rotate 360°)
+    /// - Real Pet Slotting (3 Active Squad Slots -> carried directly into Đấu Trường 2.5D 3v3!)
+    /// - Working Upgrades saved via PokePetProgressStore: Nâng Cấp (+5 Lv), Đột Phá (+★), Tiến Hóa (Thường -> Bá Chủ -> Cộng Hưởng live 3D model swap!)
+    /// - Full 4 Signature Skills per Pokémon from PokeMonPetSkillsDB with tap-to-cast 3D Skill VFX + SFX
     /// </summary>
     public class DragonHeraPetUI : MonoBehaviour
     {
@@ -26,7 +25,7 @@ namespace MubiPokemonUI
             public string baseModel;
             public string apexModel;
             public string[] elements;
-            public string rarity; // Thường / Hiếm / SSR / UR / Bá Chủ / Cộng Hưởng
+            public string rarity;
             public int baseHp;
             public int baseAtk;
             public int baseDef;
@@ -65,14 +64,23 @@ namespace MubiPokemonUI
         private Pokedex3DStageController _stage;
         private DragonHeraUIFX _fx;
         private RawImage _stageView;
-        private Text _titleText, _stageText, _rarityBadgeText, _reqText;
+        private Text _titleText, _stageText, _rarityBadgeText, _progressText, _skillBannerText;
         private Image _rarityBadgeBg;
         private Transform _elementIconsHost;
         private readonly Image[] _statFills = new Image[4];
         private readonly Text[] _statValues = new Text[4];
-        private readonly List<Outline> _cardOutlines = new List<Outline>();
+        private readonly Text[] _skillTitleTexts = new Text[4];
+        private readonly Text[] _skillDescTexts = new Text[4];
+        private readonly Image[] _skillBtnBgs = new Image[4];
+        private readonly RawImage[] _teamSlotIcons = new RawImage[3];
+        private readonly Text[] _teamSlotLabels = new Text[3];
+        private readonly Image[] _teamSlotBgs = new Image[3];
+        private readonly List<Image> _cardHighlightOverlays = new List<Image>();
+
         private int _selectedIndex = 0;
-        private int _previewTier = 0; // 0 = Dạng Thường, 1 = Bá Chủ (STK BC), 2 = Cộng Hưởng (STK CH)
+        private int _previewTier = 0;
+        private int _activeTeamSlot = 0;
+        private float _skillBannerHideAt = 0f;
         private readonly Dictionary<string, Sprite> _cache = new Dictionary<string, Sprite>();
 
         private void Awake()
@@ -84,6 +92,14 @@ namespace MubiPokemonUI
             }
             Instance = this;
             DontDestroyOnLoad(gameObject);
+        }
+
+        private void Update()
+        {
+            if (_skillBannerText != null && _skillBannerText.gameObject.activeSelf && Time.unscaledTime > _skillBannerHideAt)
+            {
+                _skillBannerText.gameObject.SetActive(false);
+            }
         }
 
         private Sprite LoadSp(string path)
@@ -106,20 +122,7 @@ namespace MubiPokemonUI
                 case "UR":         return new Color(1.00f, 0.80f, 0.20f, 1f);
                 case "SSR":        return new Color(1.00f, 0.56f, 0.14f, 1f);
                 case "Hiếm":       return new Color(0.22f, 0.78f, 1.00f, 1f);
-                default:           return new Color(0.62f, 0.76f, 0.88f, 1f); // Thường
-            }
-        }
-
-        private static string GetRarityFrameResource(string rarity)
-        {
-            switch (rarity)
-            {
-                case "Cộng Hưởng": return "Pokedex/UI/pdx_frame_qicai";
-                case "Bá Chủ":     return "Pokedex/UI/pdx_frame_hong";
-                case "UR":         return "Pokedex/UI/pdx_frame_gold";
-                case "SSR":        return "Pokedex/UI/pdx_frame_orange";
-                case "Hiếm":       return "Pokedex/UI/pdx_frame_blue";
-                default:           return "Pokedex/UI/pdx_frame_white";
+                default:           return new Color(0.62f, 0.76f, 0.88f, 1f);
             }
         }
 
@@ -154,7 +157,8 @@ namespace MubiPokemonUI
             _root.SetActive(true);
             EnsureStage();
             if (_stage != null) _stage.SetStageActive(true);
-            SelectPet(_selectedIndex, _previewTier);
+            RefreshTeamSlotBar();
+            SelectPet(_selectedIndex, PokePetProgressStore.GetFormTier(Roster[_selectedIndex].slug));
             if (_fx != null) _fx.PlayPopIn(_winRt, _winCg);
         }
 
@@ -167,10 +171,7 @@ namespace MubiPokemonUI
             PokeUiIconHelper.OnModalClosed();
         }
 
-        private void OnDisable()
-        {
-            if (IsOpen) Close();
-        }
+        private void OnDisable() { if (IsOpen) Close(); }
 
         private void OnDestroy()
         {
@@ -200,77 +201,71 @@ namespace MubiPokemonUI
             _root = new GameObject("MubiPetCosmicWindow", typeof(RectTransform), typeof(Image));
             _root.transform.SetParent(canvasRoot, false);
             Stretch(_root.GetComponent<RectTransform>(), 0);
-            _root.GetComponent<Image>().color = new Color(0.02f, 0.05f, 0.12f, 0.88f);
+            _root.GetComponent<Image>().color = new Color(0.02f, 0.05f, 0.12f, 0.90f);
 
-            var win = MakeBox(_root.transform, "Window", new Vector2(0.02f, 0.03f), new Vector2(0.98f, 0.97f), new Color(0.05f, 0.11f, 0.24f, 0.97f));
-            var winOl = win.AddComponent<Outline>();
-            winOl.effectColor = new Color(0.24f, 0.78f, 1f, 0.85f);
-            winOl.effectDistance = new Vector2(2f, -2f);
+            var win = MakeBox(_root.transform, "Window", new Vector2(0.015f, 0.025f), new Vector2(0.985f, 0.975f), new Color(0.04f, 0.10f, 0.22f, 0.98f));
             _winRt = win.GetComponent<RectTransform>();
             _winCg = win.AddComponent<CanvasGroup>();
 
-            // Full Cosmic PokéDex 3D Stage Viewport
+            // 1. LEFT 3D POKÉDEX STAGE (61% width)
             var stageGo = new GameObject("CosmicStage3D", typeof(RectTransform), typeof(RawImage), typeof(DragonHeraDragRotate));
             stageGo.transform.SetParent(win.transform, false);
             var sRt = stageGo.GetComponent<RectTransform>();
-            sRt.anchorMin = new Vector2(0.015f, 0.15f); sRt.anchorMax = new Vector2(0.615f, 0.90f);
+            sRt.anchorMin = new Vector2(0.012f, 0.155f); sRt.anchorMax = new Vector2(0.615f, 0.905f);
             sRt.offsetMin = Vector2.zero; sRt.offsetMax = Vector2.zero;
             _stageView = stageGo.GetComponent<RawImage>();
             _stageParent = sRt;
             stageGo.GetComponent<DragonHeraDragRotate>().Owner = this;
 
-            // Top Header with PokéDex Logo + Close X Icon Button
+            // Header Logo + Close X
             var logoGo = new GameObject("Logo", typeof(RectTransform), typeof(Image));
             logoGo.transform.SetParent(win.transform, false);
-            SetAnchor(logoGo.GetComponent<RectTransform>(), new Vector2(0.36f, 0.91f), new Vector2(0.62f, 0.99f));
+            SetAnchor(logoGo.GetComponent<RectTransform>(), new Vector2(0.35f, 0.912f), new Vector2(0.63f, 0.992f));
             var lImg = logoGo.GetComponent<Image>();
             lImg.sprite = LoadSp("Pokedex/UI/pdx_logo_pokedex");
             lImg.preserveAspect = true;
             if (lImg.sprite == null)
             {
                 lImg.color = new Color(0, 0, 0, 0);
-                var fallbackTitle = MakeText(logoGo.transform, "POKÉDEX 3D & HỆ THỐNG PET", 18, FontStyle.Bold, new Color(1f, 0.90f, 0.36f), TextAnchor.MiddleCenter);
-                Stretch(fallbackTitle.rectTransform, 0);
+                MakeText(logoGo.transform, "POKÉDEX 3D • NÂNG PET & KỸ NĂNG", 18, FontStyle.Bold, new Color(1f, 0.90f, 0.36f), TextAnchor.MiddleCenter);
             }
 
-            // Close X button with crisp icon
             var closeBtn = new GameObject("CloseBtn", typeof(RectTransform), typeof(Image), typeof(Button));
             closeBtn.transform.SetParent(win.transform, false);
-            SetAnchor(closeBtn.GetComponent<RectTransform>(), new Vector2(0.935f, 0.905f), new Vector2(0.99f, 0.988f));
+            SetAnchor(closeBtn.GetComponent<RectTransform>(), new Vector2(0.94f, 0.91f), new Vector2(0.99f, 0.99f));
             var cImg = closeBtn.GetComponent<Image>();
             cImg.sprite = PokeUiIconHelper.GetIconSprite("Pokedex/UI/pdx_btn_close", "close", new Color(0.92f, 0.22f, 0.26f, 1f));
             cImg.preserveAspect = true;
             closeBtn.GetComponent<Button>().onClick.AddListener(Close);
 
-            // Hero Name + Rarity Badge + Element Badges on Stage Top-Left
-            _titleText = MakeText(win.transform, "ARCEUS SÁNG THẾ", 20, FontStyle.Bold, new Color(1f, 0.90f, 0.45f), TextAnchor.MiddleLeft);
-            SetAnchor(_titleText.rectTransform, new Vector2(0.03f, 0.82f), new Vector2(0.42f, 0.895f));
+            // Top-left Pet Name + Rarity Badge + Element Badges
+            _titleText = MakeText(win.transform, "ARCEUS SÁNG THẾ", 19, FontStyle.Bold, new Color(1f, 0.92f, 0.44f), TextAnchor.MiddleLeft);
+            SetAnchor(_titleText.rectTransform, new Vector2(0.025f, 0.835f), new Vector2(0.43f, 0.898f));
 
-            var rarGo = MakeBox(win.transform, "RarityBadge", new Vector2(0.43f, 0.83f), new Vector2(0.59f, 0.885f), new Color(0.84f, 0.36f, 1f, 0.92f));
+            var rarGo = MakeBox(win.transform, "RarityBadge", new Vector2(0.44f, 0.842f), new Vector2(0.605f, 0.892f), new Color(0.84f, 0.36f, 1f, 0.92f));
             _rarityBadgeBg = rarGo.GetComponent<Image>();
-            var rarOl = rarGo.AddComponent<Outline>();
-            rarOl.effectColor = Color.white; rarOl.effectDistance = new Vector2(1.5f, -1.5f);
             _rarityBadgeText = MakeText(rarGo.transform, "CỘNG HƯỞNG", 11, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-            Stretch(_rarityBadgeText.rectTransform, 2f);
+            Stretch(_rarityBadgeText.rectTransform, 0f);
 
-            // Dynamic Element Icons row
             var elemGo = new GameObject("ElementIcons", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             elemGo.transform.SetParent(win.transform, false);
-            SetAnchor(elemGo.GetComponent<RectTransform>(), new Vector2(0.03f, 0.755f), new Vector2(0.22f, 0.815f));
+            SetAnchor(elemGo.GetComponent<RectTransform>(), new Vector2(0.025f, 0.775f), new Vector2(0.22f, 0.832f));
             var ehlg = elemGo.GetComponent<HorizontalLayoutGroup>();
-            ehlg.spacing = 6f;
-            ehlg.childControlWidth = false; ehlg.childControlHeight = true;
+            ehlg.spacing = 5f; ehlg.childControlWidth = false; ehlg.childControlHeight = true;
             ehlg.childForceExpandWidth = false; ehlg.childForceExpandHeight = true;
             _elementIconsHost = elemGo.transform;
 
-            _stageText = MakeText(win.transform, "DẠNG THƯỜNG (GỐC) • Kéo để xoay 3D", 11, FontStyle.Bold, new Color(0.75f, 0.90f, 1f), TextAnchor.MiddleLeft);
-            SetAnchor(_stageText.rectTransform, new Vector2(0.22f, 0.755f), new Vector2(0.60f, 0.815f));
+            _stageText = MakeText(win.transform, "Lv.10 • ★0 • Kéo xoay 3D", 11, FontStyle.Bold, new Color(0.78f, 0.92f, 1f), TextAnchor.MiddleLeft);
+            SetAnchor(_stageText.rectTransform, new Vector2(0.22f, 0.775f), new Vector2(0.605f, 0.832f));
 
-            // 4 Stat Bars (HP / ATK / DEF / SPD) neatly docked at bottom-left of 3D stage
-            var statsPanel = MakeBox(win.transform, "StatBarsPanel", new Vector2(0.02f, 0.165f), new Vector2(0.32f, 0.365f), new Color(0.03f, 0.08f, 0.18f, 0.82f));
-            var stOl = statsPanel.AddComponent<Outline>();
-            stOl.effectColor = new Color(0.22f, 0.74f, 0.98f, 0.75f);
-            stOl.effectDistance = new Vector2(1.2f, -1.2f);
+            // Floating Skill Cast Banner over 3D Stage
+            var banBg = MakeBox(win.transform, "SkillCastBanner", new Vector2(0.10f, 0.69f), new Vector2(0.53f, 0.76f), new Color(0.03f, 0.08f, 0.20f, 0.88f));
+            _skillBannerText = MakeText(banBg.transform, "", 13, FontStyle.Bold, new Color(1f, 0.92f, 0.35f), TextAnchor.MiddleCenter);
+            Stretch(_skillBannerText.rectTransform, 2f);
+            banBg.SetActive(false);
+
+            // 4 Live Stat Bars (Bottom-Left of 3D Stage)
+            var statsPanel = MakeBox(win.transform, "StatBarsPanel", new Vector2(0.018f, 0.168f), new Vector2(0.265f, 0.365f), new Color(0.03f, 0.08f, 0.18f, 0.82f));
             string[] statNames = { "HP", "ATK", "DEF", "SPD" };
             Color[] statColors = {
                 new Color(0.18f, 0.86f, 0.46f, 1f),
@@ -282,39 +277,89 @@ namespace MubiPokemonUI
             {
                 float y1 = 0.94f - i * 0.23f;
                 float y0 = y1 - 0.18f;
-                var lbl = MakeText(statsPanel.transform, statNames[i], 11, FontStyle.Bold, statColors[i], TextAnchor.MiddleLeft);
+                var lbl = MakeText(statsPanel.transform, statNames[i], 10, FontStyle.Bold, statColors[i], TextAnchor.MiddleLeft);
                 SetAnchor(lbl.rectTransform, new Vector2(0.04f, y0), new Vector2(0.22f, y1));
-
-                var track = MakeBox(statsPanel.transform, "Track_" + i, new Vector2(0.23f, y0 + 0.02f), new Vector2(0.76f, y1 - 0.02f), new Color(0.08f, 0.14f, 0.24f, 1f));
+                var track = MakeBox(statsPanel.transform, "Track_" + i, new Vector2(0.23f, y0 + 0.02f), new Vector2(0.70f, y1 - 0.02f), new Color(0.08f, 0.14f, 0.24f, 1f));
                 var fillGo = MakeBox(track.transform, "Fill", Vector2.zero, new Vector2(0.8f, 1f), statColors[i]);
                 _statFills[i] = fillGo.GetComponent<Image>();
-
-                _statValues[i] = MakeText(statsPanel.transform, "900", 11, FontStyle.Bold, Color.white, TextAnchor.MiddleRight);
-                SetAnchor(_statValues[i].rectTransform, new Vector2(0.77f, y0), new Vector2(0.96f, y1));
+                _statValues[i] = MakeText(statsPanel.transform, "900", 10, FontStyle.Bold, Color.white, TextAnchor.MiddleRight);
+                SetAnchor(_statValues[i].rectTransform, new Vector2(0.71f, y0), new Vector2(0.96f, y1));
             }
 
-            // 3 Form Preview Buttons with Real Icons (Thường / Bá Chủ / Cộng Hưởng)
-            MakeIconButton(win.transform, "Dạng Thường", "Pokedex/UI/pdx_btn_pokeball_gold", "pokeball", new Vector2(0.02f, 0.03f), new Vector2(0.21f, 0.13f), new Color(0.14f, 0.34f, 0.62f, 0.96f), () => SelectPet(_selectedIndex, 0));
-            MakeIconButton(win.transform, "Bá Chủ (STK)", "Pokedex/UI/pdx_badge_overlord", "star", new Vector2(0.22f, 0.03f), new Vector2(0.41f, 0.13f), new Color(0.72f, 0.22f, 0.28f, 0.96f), () => SelectPet(_selectedIndex, 1));
-            MakeIconButton(win.transform, "Cộng Hưởng", "Pokedex/UI/pdx_badge_synergy", "evolve", new Vector2(0.42f, 0.03f), new Vector2(0.61f, 0.13f), new Color(0.48f, 0.20f, 0.78f, 0.96f), () => SelectPet(_selectedIndex, 2));
+            // 4 INTERACTIVE POKÉMON SKILL CARDS (Bottom-Right of 3D Stage — tap to cast live 3D Skill VFX!)
+            var skillBox = MakeBox(win.transform, "PetSkills4Panel", new Vector2(0.275f, 0.168f), new Vector2(0.608f, 0.425f), new Color(0.03f, 0.09f, 0.20f, 0.86f));
+            var skHdr = MakeText(skillBox.transform, "4 KỸ NĂNG RIÊNG (CHẠM ĐỂ THI TRIỂN VFX)", 10, FontStyle.Bold, new Color(1f, 0.88f, 0.38f), TextAnchor.MiddleLeft);
+            SetAnchor(skHdr.rectTransform, new Vector2(0.03f, 0.84f), new Vector2(0.97f, 0.98f));
 
-            // Right Panel: 4x4 Glowing Rarity Grid of 16 Pets + Action Buttons with Icons
-            var rightPanel = MakeBox(win.transform, "RightPanel", new Vector2(0.625f, 0.03f), new Vector2(0.985f, 0.895f), new Color(0.06f, 0.16f, 0.30f, 0.94f));
-            var rpOl = rightPanel.AddComponent<Outline>();
-            rpOl.effectColor = new Color(0.20f, 0.68f, 0.96f, 0.75f);
-            rpOl.effectDistance = new Vector2(1.5f, -1.5f);
+            Color[] skColors = {
+                new Color(0.12f, 0.42f, 0.72f, 0.92f),
+                new Color(0.14f, 0.56f, 0.38f, 0.92f),
+                new Color(0.48f, 0.24f, 0.74f, 0.92f),
+                new Color(0.88f, 0.46f, 0.08f, 0.96f)
+            };
+            for (int i = 0; i < 4; i++)
+            {
+                int skIdx = i;
+                int col = i % 2;
+                int row = i / 2;
+                float x0 = col == 0 ? 0.02f : 0.51f;
+                float x1 = col == 0 ? 0.49f : 0.98f;
+                float y1 = row == 0 ? 0.81f : 0.41f;
+                float y0 = row == 0 ? 0.44f : 0.04f;
+
+                var card = MakeBox(skillBox.transform, "Skill_" + i, new Vector2(x0, y0), new Vector2(x1, y1), skColors[i]);
+                _skillBtnBgs[i] = card.GetComponent<Image>();
+                card.AddComponent<Button>().onClick.AddListener(() => CastPreviewSkill(skIdx));
+
+                _skillTitleTexts[i] = MakeText(card.transform, "Kỹ năng " + (i + 1), 11, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
+                SetAnchor(_skillTitleTexts[i].rectTransform, new Vector2(0.05f, 0.48f), new Vector2(0.96f, 0.94f));
+
+                _skillDescTexts[i] = MakeText(card.transform, "Sát thương 100%", 9, FontStyle.Normal, new Color(0.92f, 0.96f, 1f), TextAnchor.LowerLeft);
+                SetAnchor(_skillDescTexts[i].rectTransform, new Vector2(0.05f, 0.06f), new Vector2(0.96f, 0.50f));
+            }
+
+            // 2. BOTTOM BAR UNDER 3D STAGE: 3 ACTIVE SQUAD SLOTS (Bỏ Pet vào ô 1 / 2 / 3) + VÀO 3v3
+            var teamBar = MakeBox(win.transform, "ActiveSquad3Bar", new Vector2(0.012f, 0.022f), new Vector2(0.615f, 0.142f), new Color(0.05f, 0.14f, 0.28f, 0.96f));
+            for (int s = 0; s < 3; s++)
+            {
+                int slotIdx = s;
+                float x0 = 0.012f + s * 0.245f;
+                float x1 = x0 + 0.232f;
+                var slotGo = MakeBox(teamBar.transform, "SquadSlot_" + s, new Vector2(x0, 0.08f), new Vector2(x1, 0.92f), new Color(0.09f, 0.24f, 0.46f, 0.96f));
+                _teamSlotBgs[s] = slotGo.GetComponent<Image>();
+                slotGo.AddComponent<Button>().onClick.AddListener(() => OnClickTeamSlot(slotIdx));
+
+                var icoGo = new GameObject("Portrait", typeof(RectTransform), typeof(RawImage));
+                icoGo.transform.SetParent(slotGo.transform, false);
+                SetAnchor(icoGo.GetComponent<RectTransform>(), new Vector2(0.04f, 0.10f), new Vector2(0.36f, 0.90f));
+                _teamSlotIcons[s] = icoGo.GetComponent<RawImage>();
+                _teamSlotIcons[s].raycastTarget = false;
+
+                _teamSlotLabels[s] = MakeText(slotGo.transform, $"Ô {s + 1}", 10, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
+                SetAnchor(_teamSlotLabels[s].rectTransform, new Vector2(0.39f, 0.06f), new Vector2(0.96f, 0.94f));
+            }
+
+            // Direct "VÀO 3v3" button with Swords icon
+            MakeIconButton(teamBar.transform, "VÀO 3v3", "Pokedex/BagIcons/item_25", "swords",
+                new Vector2(0.755f, 0.08f), new Vector2(0.988f, 0.92f), new Color(0.68f, 0.18f, 0.78f, 1f), () =>
+                {
+                    PokeArena25DController.OpenArena3v3();
+                });
+
+            // 3. RIGHT PANEL: 4x4 PET GRID + REAL UPGRADE CONTROLS
+            var rightPanel = MakeBox(win.transform, "RightPanel", new Vector2(0.625f, 0.022f), new Vector2(0.988f, 0.905f), new Color(0.05f, 0.14f, 0.28f, 0.96f));
 
             var gridGo = new GameObject("Pet16Grid", typeof(RectTransform), typeof(GridLayoutGroup));
             gridGo.transform.SetParent(rightPanel.transform, false);
-            SetAnchor(gridGo.GetComponent<RectTransform>(), new Vector2(0.03f, 0.29f), new Vector2(0.97f, 0.97f));
+            SetAnchor(gridGo.GetComponent<RectTransform>(), new Vector2(0.03f, 0.33f), new Vector2(0.97f, 0.98f));
             var glg = gridGo.GetComponent<GridLayoutGroup>();
             glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             glg.constraintCount = 4;
-            glg.cellSize = new Vector2(74f, 74f);
+            glg.cellSize = new Vector2(72f, 70f);
             glg.spacing = new Vector2(6f, 6f);
             glg.childAlignment = TextAnchor.UpperCenter;
 
-            _cardOutlines.Clear();
+            _cardHighlightOverlays.Clear();
             for (int i = 0; i < Roster.Length; i++)
             {
                 int idx = i; var p = Roster[i];
@@ -323,68 +368,160 @@ namespace MubiPokemonUI
                 var card = new GameObject("P_" + p.slug, typeof(RectTransform), typeof(Image), typeof(Button));
                 card.transform.SetParent(gridGo.transform, false);
                 var cardImg = card.GetComponent<Image>();
-                Sprite frameSp = LoadSp(GetRarityFrameResource(p.rarity)) ?? LoadSp("Pokedex/UI/pdx_frame_gold");
-                if (frameSp != null)
-                {
-                    cardImg.sprite = frameSp;
-                    cardImg.color = Color.white;
-                }
-                else
-                {
-                    cardImg.color = new Color(0.08f, 0.18f, 0.34f, 0.96f);
-                }
-
-                // Glowing rarity border on every Pet card
-                var cardOl = card.AddComponent<Outline>();
-                cardOl.effectColor = rarCol;
-                cardOl.effectDistance = new Vector2(2f, -2f);
-                _cardOutlines.Add(cardOl);
+                cardImg.color = new Color(0.08f, 0.20f, 0.36f, 0.96f);
 
                 var cRt2 = card.GetComponent<RectTransform>();
-                card.GetComponent<Button>().onClick.AddListener(() => { _fx.PlayTapPunch(cRt2); SelectPet(idx, 0); });
+                card.GetComponent<Button>().onClick.AddListener(() =>
+                {
+                    _fx.PlayTapPunch(cRt2);
+                    SelectPet(idx, PokePetProgressStore.GetFormTier(Roster[idx].slug));
+                });
 
                 var hd = new GameObject("H", typeof(RectTransform), typeof(Image));
                 hd.transform.SetParent(card.transform, false);
-                Stretch(hd.GetComponent<RectTransform>(), 7f);
+                SetAnchor(hd.GetComponent<RectTransform>(), new Vector2(0.08f, 0.22f), new Vector2(0.92f, 0.96f));
                 var hImg = hd.GetComponent<Image>();
                 hImg.sprite = LoadSp("Pokedex/Heads/" + p.slug) ?? PokeUiIconHelper.GetIconSprite(null, "pokeball", rarCol);
                 hImg.preserveAspect = true;
                 hImg.raycastTarget = false;
 
-                // Mini rarity tag pill at bottom of card
-                var tagStrip = MakeBox(card.transform, "Tag", new Vector2(0.05f, 0.03f), new Vector2(0.95f, 0.24f), new Color(0.02f, 0.06f, 0.14f, 0.84f));
+                var tagStrip = MakeBox(card.transform, "Tag", new Vector2(0f, 0f), new Vector2(1f, 0.24f), new Color(0.02f, 0.06f, 0.14f, 0.88f));
                 tagStrip.GetComponent<Image>().raycastTarget = false;
-                var tagTxt = MakeText(tagStrip.transform, p.rarity, 8, FontStyle.Bold, rarCol, TextAnchor.MiddleCenter);
+                var tagTxt = MakeText(tagStrip.transform, p.name.Length > 10 ? p.name.Substring(0, 9) + "…" : p.name, 8, FontStyle.Bold, rarCol, TextAnchor.MiddleCenter);
                 Stretch(tagTxt.rectTransform, 0);
+
+                // Clean top selection highlight bar (no thick clunky outline!)
+                var hl = MakeBox(card.transform, "SelBar", new Vector2(0f, 0.92f), new Vector2(1f, 1f), rarCol);
+                hl.GetComponent<Image>().raycastTarget = false;
+                _cardHighlightOverlays.Add(hl.GetComponent<Image>());
             }
 
-            _reqText = MakeText(rightPanel.transform, "Mở khoá: 300 Mảnh • Tiến cấp: STK Bá Chủ / Cộng Hưởng", 10, FontStyle.Bold, new Color(0.95f, 0.92f, 0.72f), TextAnchor.MiddleCenter);
-            SetAnchor(_reqText.rectTransform, new Vector2(0.03f, 0.17f), new Vector2(0.97f, 0.27f));
+            _progressText = MakeText(rightPanel.transform, "Lv.10 • ★0 • Dạng Thường • Chọn Ô 1–3 rồi bấm Bỏ Vào Ô", 10, FontStyle.Bold, new Color(1f, 0.92f, 0.56f), TextAnchor.MiddleCenter);
+            SetAnchor(_progressText.rectTransform, new Vector2(0.03f, 0.24f), new Vector2(0.97f, 0.32f));
 
-            // 3 Action Buttons with Icons: Xuất chiến | Tiến hóa | Đột phá
-            MakeIconButton(rightPanel.transform, "Xuất chiến", "Pokedex/BagIcons/item_25", "swords",
-                new Vector2(0.025f, 0.03f), new Vector2(0.335f, 0.15f), new Color(0.14f, 0.64f, 0.36f, 1f), () =>
-                {
-                    MubiMusicManager.Instance?.PlaySFX("sfx_click");
-                    MubiCommandBridge.Send("/xuatchien " + Roster[_selectedIndex].slug, "Đã xuất chiến " + Roster[_selectedIndex].name);
-                });
+            // 4 WORKING UPGRADE & SQUAD BUTTONS (2x2 clean grid, borderless icons)
+            MakeIconButton(rightPanel.transform, "Bỏ vào Ô Đội", null, "pokeball",
+                new Vector2(0.03f, 0.135f), new Vector2(0.49f, 0.235f), new Color(0.12f, 0.58f, 0.34f, 1f), PutSelectedPetInActiveSlot);
 
-            var evoGo = MakeIconButton(rightPanel.transform, "Tiến hóa", "Pokedex/UI/pdx_badge_synergy", "evolve",
-                new Vector2(0.345f, 0.03f), new Vector2(0.655f, 0.15f), new Color(0.94f, 0.68f, 0.10f, 1f), () =>
-                {
-                    _fx.PlayEvolutionFlash(_stageParent, new Color(1f, 0.85f, 0.25f, 0.85f));
-                    MubiMusicManager.Instance?.PlaySFX("sfx_evolve");
-                    MubiCommandBridge.Send("/tiencappet " + Roster[_selectedIndex].slug, "Đang tiến hóa " + Roster[_selectedIndex].name);
-                });
+            MakeIconButton(rightPanel.transform, "Nâng Cấp (+5 Lv)", null, "evolve",
+                new Vector2(0.51f, 0.135f), new Vector2(0.97f, 0.235f), new Color(0.14f, 0.50f, 0.88f, 1f), UpgradeSelectedPetLevel);
+
+            var evoGo = MakeIconButton(rightPanel.transform, "Tiến Hóa 3D", "Pokedex/UI/pdx_badge_synergy", "star",
+                new Vector2(0.03f, 0.025f), new Vector2(0.49f, 0.125f), new Color(0.94f, 0.62f, 0.10f, 1f), EvolveSelectedPet);
             _fx.StartButtonPulse(evoGo.GetComponent<RectTransform>());
 
-            MakeIconButton(rightPanel.transform, "Đột phá", "Pokedex/UI/pdx_badge_overlord", "breakthrough",
-                new Vector2(0.665f, 0.03f), new Vector2(0.975f, 0.15f), new Color(0.72f, 0.22f, 0.86f, 1f), () =>
+            MakeIconButton(rightPanel.transform, "Đột Phá (+1 ★)", "Pokedex/UI/pdx_badge_overlord", "breakthrough",
+                new Vector2(0.51f, 0.025f), new Vector2(0.97f, 0.125f), new Color(0.68f, 0.20f, 0.84f, 1f), BreakthroughSelectedPet);
+        }
+
+        private void OnClickTeamSlot(int slotIdx)
+        {
+            _activeTeamSlot = slotIdx;
+            int petIdx = PokePetProgressStore.GetTeamSlotRosterIndex(slotIdx);
+            MubiMusicManager.Instance?.PlaySFX("sfx_click");
+            SelectPet(petIdx, PokePetProgressStore.GetFormTier(Roster[petIdx].slug));
+            RefreshTeamSlotBar();
+            ShowSkillBanner($"Đang chọn Ô ĐỘI HÌNH {slotIdx + 1}: {Roster[petIdx].name} — chọn Pet khác bên phải rồi bấm 'Bỏ vào Ô Đội' để thay!");
+        }
+
+        private void PutSelectedPetInActiveSlot()
+        {
+            var p = Roster[_selectedIndex];
+            PokePetProgressStore.SetTeamSlot(_activeTeamSlot, _selectedIndex);
+            RefreshTeamSlotBar();
+            MubiMusicManager.Instance?.PlaySFX("sfx_claim");
+            _fx?.PlayEvolutionFlash(_stageParent, new Color(0.24f, 0.92f, 0.56f, 0.65f));
+            ShowSkillBanner($"ĐÃ BỎ {p.name.ToUpper()} VÀO Ô ĐỘI {_activeTeamSlot + 1}! (Sẵn sàng vào Đấu Trường 3v3)");
+            MubiCommandBridge.Send("/xuatchien " + p.slug, $"Xuất chiến {p.name} (Ô {_activeTeamSlot + 1})");
+        }
+
+        private void UpgradeSelectedPetLevel()
+        {
+            var p = Roster[_selectedIndex];
+            int newLv = PokePetProgressStore.LevelUp(p.slug, 5);
+            MubiMusicManager.Instance?.PlaySFX("sfx_claim");
+            MubiSkillVFXManager.Instance?.PlaySkillBurst("lvup_" + p.slug, new Vector2(0.32f, 0.55f), new Color(0.28f, 0.88f, 1f));
+            _fx?.PlayEvolutionFlash(_stageParent, new Color(0.28f, 0.88f, 1f, 0.65f));
+            SelectPet(_selectedIndex, _previewTier);
+            RefreshTeamSlotBar();
+            ShowSkillBanner($"NÂNG CẤP THÀNH CÔNG! {p.name} đạt Lv.{newLv} — Chỉ số HP/ATK/DEF/SPD tăng mạnh!");
+        }
+
+        private void EvolveSelectedPet()
+        {
+            var p = Roster[_selectedIndex];
+            int oldForm = PokePetProgressStore.GetFormTier(p.slug);
+            int newForm = PokePetProgressStore.EvolveNextForm(p.slug);
+            MubiMusicManager.Instance?.PlaySFX("sfx_evolve");
+            MubiSkillVFXManager.Instance?.PlaySkillBurst("evo_" + p.slug, new Vector2(0.32f, 0.55f), new Color(1f, 0.84f, 0.20f));
+            _fx?.PlayEvolutionFlash(_stageParent, new Color(1f, 0.84f, 0.20f, 0.85f));
+            SelectPet(_selectedIndex, newForm);
+            RefreshTeamSlotBar();
+            string msg = newForm == oldForm
+                ? $"{p.name} đã đạt dạng tiến hóa TỐI THƯỢNG ({PokePetProgressStore.GetFormLabel(newForm)})!"
+                : $"TIẾN HÓA THÀNH CÔNG! {p.name} -> {PokePetProgressStore.GetFormLabel(newForm)} (Đổi Model 3D!)";
+            ShowSkillBanner(msg);
+            MubiCommandBridge.Send("/tiencappet " + p.slug, msg);
+        }
+
+        private void BreakthroughSelectedPet()
+        {
+            var p = Roster[_selectedIndex];
+            int newStar = PokePetProgressStore.BreakthroughStar(p.slug);
+            MubiMusicManager.Instance?.PlaySFX("sfx_evolve");
+            MubiSkillVFXManager.Instance?.PlaySkillBurst("star_" + p.slug, new Vector2(0.32f, 0.55f), new Color(0.86f, 0.36f, 1f));
+            _fx?.PlayEvolutionFlash(_stageParent, new Color(0.86f, 0.36f, 1f, 0.80f));
+            SelectPet(_selectedIndex, _previewTier);
+            RefreshTeamSlotBar();
+            ShowSkillBanner($"ĐỘT PHÁ THÀNH CÔNG! {p.name} đạt ★{newStar} (+{newStar * 20}% toàn bộ chỉ số!)");
+            MubiCommandBridge.Send("/ghep " + p.slug, $"Đột phá {p.name} ★{newStar}");
+        }
+
+        private void CastPreviewSkill(int skillIdx)
+        {
+            var p = Roster[_selectedIndex];
+            var kit = PokePetProgressStore.GetSkillKitForSlug(p.slug);
+            if (kit == null || kit.skills == null || skillIdx < 0 || skillIdx >= kit.skills.Length) return;
+            var sk = kit.skills[skillIdx];
+
+            MubiSkillVFXManager.Instance?.PlaySkillBurst(p.slug + "_" + skillIdx, new Vector2(0.32f, 0.56f), kit.themeColor);
+            _fx?.PlayEvolutionFlash(_stageParent, new Color(kit.themeColor.r, kit.themeColor.g, kit.themeColor.b, sk.isUltimate ? 0.82f : 0.52f));
+            ShowSkillBanner($"[{p.name}] THI TRIỂN: {sk.name} ({Mathf.RoundToInt(sk.dmgMult * 100)}% ST • {sk.effectNote})");
+        }
+
+        private void ShowSkillBanner(string text)
+        {
+            if (_skillBannerText == null) return;
+            _skillBannerText.text = text;
+            _skillBannerText.transform.parent.gameObject.SetActive(true);
+            _skillBannerHideAt = Time.unscaledTime + 3.2f;
+        }
+
+        private void RefreshTeamSlotBar()
+        {
+            for (int s = 0; s < 3; s++)
+            {
+                int rIdx = PokePetProgressStore.GetTeamSlotRosterIndex(s);
+                var p = Roster[rIdx];
+                int lv = PokePetProgressStore.GetLevel(p.slug);
+                int st = PokePetProgressStore.GetStars(p.slug);
+                if (_teamSlotIcons[s] != null)
                 {
-                    _fx.PlayEvolutionFlash(_stageParent, new Color(0.84f, 0.38f, 1f, 0.80f));
-                    MubiMusicManager.Instance?.PlaySFX("sfx_evolve");
-                    MubiCommandBridge.Send("/ghep " + Roster[_selectedIndex].slug, "Đang đột phá / ghép mảnh " + Roster[_selectedIndex].name);
-                });
+                    _teamSlotIcons[s].texture = Resources.Load<Texture2D>("Pokedex/Heads/" + p.slug)
+                        ?? PokeUiIconHelper.GetIconTexture(null, "pokeball", GetRarityColor(p.rarity));
+                }
+                if (_teamSlotLabels[s] != null)
+                {
+                    string shortName = p.name.Length > 11 ? p.name.Substring(0, 10) + "…" : p.name;
+                    _teamSlotLabels[s].text = $"Ô {s + 1}: {shortName}\n<color=#FFD74A>Lv.{lv} ★{st}</color>";
+                }
+                if (_teamSlotBgs[s] != null)
+                {
+                    _teamSlotBgs[s].color = (s == _activeTeamSlot)
+                        ? new Color(0.18f, 0.44f, 0.78f, 1f)
+                        : new Color(0.08f, 0.20f, 0.38f, 0.96f);
+                }
+            }
         }
 
         private void SelectPet(int idx, int tier)
@@ -393,24 +530,24 @@ namespace MubiPokemonUI
             _previewTier = Mathf.Clamp(tier, 0, 2);
             var p = Roster[_selectedIndex];
             Color rarCol = GetRarityColor(p.rarity);
+            int lv = PokePetProgressStore.GetLevel(p.slug);
+            int st = PokePetProgressStore.GetStars(p.slug);
+            int slotNum = PokePetProgressStore.FindSlotOfPet(_selectedIndex);
 
-            string tierLabel = _previewTier == 0 ? "DẠNG THƯỜNG (GỐC)" : (_previewTier == 1 ? "BÁ CHỦ (Mảnh STK Bá Chủ)" : "CỘNG HƯỞNG (Mảnh STK Cộng Hưởng)");
-            _titleText.text = p.name.ToUpper();
-            _stageText.text = tierLabel + " • Kéo xoay 3D";
-            _reqText.text = $"Mở dạng thường: {p.shardsUnlock} Mảnh | Lên BC: {p.bzStickers} STK BC | Lên CH: {p.gmStickers} STK CH";
+            _titleText.text = $"{p.name.ToUpper()}  <color=#7CE8FF>Lv.{lv}</color>  <color=#FFD74A>★{st}</color>";
+            _stageText.text = $"{PokePetProgressStore.GetFormLabel(_previewTier)} • Kéo xoay 3D";
+            _progressText.text = (slotNum >= 0 ? $"[Đang ở Ô Đội {slotNum + 1}] " : $"[Sẵn sàng bỏ vào Ô {_activeTeamSlot + 1}] ")
+                + $"Lv.{lv}/100 • ★{st}/10 • {PokePetProgressStore.GetFormLabel(_previewTier)}";
 
             if (_rarityBadgeBg != null) _rarityBadgeBg.color = rarCol;
             if (_rarityBadgeText != null) _rarityBadgeText.text = p.rarity.ToUpper();
 
-            // Highlight active card outline
-            for (int i = 0; i < _cardOutlines.Count; i++)
+            for (int i = 0; i < _cardHighlightOverlays.Count; i++)
             {
-                Color c = GetRarityColor(Roster[i].rarity);
-                _cardOutlines[i].effectColor = (i == _selectedIndex) ? Color.white : c;
-                _cardOutlines[i].effectDistance = (i == _selectedIndex) ? new Vector2(3f, -3f) : new Vector2(2f, -2f);
+                _cardHighlightOverlays[i].color = (i == _selectedIndex) ? Color.white : GetRarityColor(Roster[i].rarity);
             }
 
-            // Rebuild Element Badge Icons
+            // Element icons
             if (_elementIconsHost != null)
             {
                 for (int i = _elementIconsHost.childCount - 1; i >= 0; i--)
@@ -423,8 +560,7 @@ namespace MubiPokemonUI
                         var eGo = new GameObject("Ele_" + i, typeof(RectTransform), typeof(Image), typeof(LayoutElement));
                         eGo.transform.SetParent(_elementIconsHost, false);
                         var le = eGo.GetComponent<LayoutElement>();
-                        le.preferredWidth = 30f;
-                        le.preferredHeight = 30f;
+                        le.preferredWidth = 28f; le.preferredHeight = 28f;
                         var eImg = eGo.GetComponent<Image>();
                         eImg.sprite = PokeUiIconHelper.GetElementSprite(p.elements[i]);
                         eImg.preserveAspect = true;
@@ -433,28 +569,32 @@ namespace MubiPokemonUI
                 }
             }
 
-            // Update HP / ATK / DEF / SPD bars (boosted for Bá Chủ & Cộng Hưởng preview)
-            float mult = _previewTier == 0 ? 1.0f : (_previewTier == 1 ? 1.35f : 1.75f);
-            int[] stats = {
-                Mathf.RoundToInt(p.baseHp * mult),
-                Mathf.RoundToInt(p.baseAtk * mult),
-                Mathf.RoundToInt(p.baseDef * mult),
-                Mathf.RoundToInt(p.baseSpd * mult)
-            };
-            const float maxStat = 1800f;
+            // Scaled Live Stats
+            PokePetProgressStore.ComputeScaledStats(p, _previewTier, out int hp, out int atk, out int def, out int spd);
+            int[] stats = { hp, atk, def, spd };
+            float[] maxRef = { 12000f, 12000f, 12000f, 2200f };
             for (int i = 0; i < 4; i++)
             {
                 if (_statFills[i] != null)
-                {
-                    float frac = Mathf.Clamp(stats[i] / maxStat, 0.12f, 1f);
-                    _statFills[i].rectTransform.anchorMax = new Vector2(frac, 1f);
-                }
+                    _statFills[i].rectTransform.anchorMax = new Vector2(Mathf.Clamp(stats[i] / maxRef[i], 0.14f, 1f), 1f);
                 if (_statValues[i] != null)
+                    _statValues[i].text = stats[i].ToString("N0");
+            }
+
+            // 4 Signature Skills from PokeMonPetSkillsDB
+            var kit = PokePetProgressStore.GetSkillKitForSlug(p.slug);
+            if (kit != null && kit.skills != null)
+            {
+                for (int i = 0; i < 4 && i < kit.skills.Length; i++)
                 {
-                    _statValues[i].text = stats[i].ToString();
+                    var sk = kit.skills[i];
+                    string tag = sk.isUltimate ? "★ NỘ" : (sk.isAoE ? "AoE" : $"Chiêu {i + 1}");
+                    if (_skillTitleTexts[i] != null) _skillTitleTexts[i].text = $"[{tag}] {sk.name}";
+                    if (_skillDescTexts[i] != null) _skillDescTexts[i].text = $"{Mathf.RoundToInt(sk.dmgMult * 100)}% ST • {sk.effectNote}";
                 }
             }
 
+            // 3D Stage Model
             if (_stage != null)
             {
                 string model = _previewTier == 0 ? p.baseModel : p.apexModel;
@@ -471,21 +611,18 @@ namespace MubiPokemonUI
         private GameObject MakeIconButton(Transform parent, string label, string iconPath, string fallbackKind, Vector2 min, Vector2 max, Color bgCol, UnityEngine.Events.UnityAction onClick)
         {
             var go = MakeBox(parent, "Btn_" + label, min, max, bgCol);
-            var ol = go.AddComponent<Outline>();
-            ol.effectColor = new Color(1f, 1f, 1f, 0.45f);
-            ol.effectDistance = new Vector2(1.5f, -1.5f);
             go.AddComponent<Button>().onClick.AddListener(onClick);
 
             var ic = new GameObject("Icon", typeof(RectTransform), typeof(Image));
             ic.transform.SetParent(go.transform, false);
-            SetAnchor(ic.GetComponent<RectTransform>(), new Vector2(0.05f, 0.14f), new Vector2(0.30f, 0.86f));
+            SetAnchor(ic.GetComponent<RectTransform>(), new Vector2(0.05f, 0.14f), new Vector2(0.26f, 0.86f));
             var iImg = ic.GetComponent<Image>();
-            iImg.sprite = PokeUiIconHelper.GetIconSprite(iconPath, fallbackKind, bgCol);
+            iImg.sprite = PokeUiIconHelper.GetIconSprite(iconPath, fallbackKind, Color.white);
             iImg.preserveAspect = true;
             iImg.raycastTarget = false;
 
             var t = MakeText(go.transform, label, 11, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-            SetAnchor(t.rectTransform, new Vector2(0.30f, 0.04f), new Vector2(0.96f, 0.96f));
+            SetAnchor(t.rectTransform, new Vector2(0.26f, 0.04f), new Vector2(0.96f, 0.96f));
             return go;
         }
 
@@ -503,7 +640,7 @@ namespace MubiPokemonUI
             var go = new GameObject("Text", typeof(RectTransform), typeof(Text));
             go.transform.SetParent(parent, false);
             var t = go.GetComponent<Text>();
-            t.text = txt; t.fontSize = sz; t.fontStyle = style; t.color = col; t.alignment = align;
+            t.text = txt; t.fontSize = sz; t.fontStyle = style; t.color = col; t.alignment = align; t.supportRichText = true;
             t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf") ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
             t.raycastTarget = false;
             return t;

@@ -14,9 +14,12 @@ namespace MubiPokemonUI
         void Awake()
         {
             DontDestroyOnLoad(gameObject);
-            _loginBg = Resources.Load<Texture2D>("Pokedex/BG/mubi_login_bg");
-            _mapSkyBg = Resources.Load<Texture2D>("Pokedex/BG/mubi_map_sky_bg");
-            _logoTex = Resources.Load<Texture2D>("Pokedex/BG/pokemon_logo");
+            _loginBg = Resources.Load<Texture2D>("Pokedex/Backgrounds/mubi_login_bg")
+                    ?? Resources.Load<Texture2D>("Pokedex/BG/mubi_login_bg");
+            _mapSkyBg = Resources.Load<Texture2D>("Pokedex/Backgrounds/mubi_map_sky_bg")
+                     ?? Resources.Load<Texture2D>("Pokedex/BG/mubi_map_sky_bg");
+            _logoTex = Resources.Load<Texture2D>("Pokedex/BG/pokemon_logo")
+                    ?? Resources.Load<Texture2D>("Pokedex/Backgrounds/pokemon_logo");
             BuildCanvases();
         }
 
@@ -38,7 +41,15 @@ namespace MubiPokemonUI
             _bgImage.raycastTarget = false;
             var rt = _bgImage.rectTransform;
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
-            if (_loginBg != null) _bgImage.texture = _loginBg;
+            if (_loginBg != null)
+            {
+                _bgImage.texture = _loginBg;
+                _bgImage.color = Color.white;
+            }
+            else
+            {
+                _bgImage.color = new Color(0.10f, 0.22f, 0.42f, 1f);
+            }
 
             // Login Logo Overlay (top-center on Login screen, hides in-game)
             var logoCanvasGo = new GameObject("PokeMon_Logo_Canvas");
@@ -66,20 +77,22 @@ namespace MubiPokemonUI
             bool inGame = false;
             try
             {
-                var gs = System.Type.GetType("GameScr, Assembly-CSharp")?.GetField("instance")?.GetValue(null);
-                var curr = System.Type.GetType("GameCanvas, Assembly-CSharp")?.GetField("currentScreen")?.GetValue(null);
-                inGame = (gs != null && curr != null && curr == gs);
+                inGame = (GameCanvas.currentScreen != null && GameScr.instance != null && GameCanvas.currentScreen == GameScr.instance);
             }
             catch { }
 
             if (_bgImage != null)
             {
                 Texture2D target = inGame ? (_mapSkyBg != null ? _mapSkyBg : _loginBg) : _loginBg;
-                if (target != null && _bgImage.texture != target) _bgImage.texture = target;
+                if (target != null)
+                {
+                    if (_bgImage.texture != target) _bgImage.texture = target;
+                    if (_bgImage.color != Color.white) _bgImage.color = Color.white;
+                }
             }
             if (_logoImage != null)
             {
-                bool showLogo = !inGame && _logoTex != null && !PokeDaiChienEventUI.IsOpen && !DragonHeraPetUI.IsOpen && !PokeArena25DController.IsOpen;
+                bool showLogo = !inGame && _logoTex != null && !PokeUiIconHelper.IsAnyPokemonModalOpen();
                 if (_logoImage.gameObject.activeSelf != showLogo) _logoImage.gameObject.SetActive(showLogo);
             }
         }

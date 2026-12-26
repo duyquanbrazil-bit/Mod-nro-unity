@@ -304,7 +304,7 @@ namespace MubiPokemonUI
         private void BuildPetEvoTab()
         {
             _headerTitle.text = "TIẾN HOÁ ĐỆ TỬ MEGA DẠNG NGƯỜI (5 BẬC)";
-            VerticalLayoutGroup v = CreateStack(_contentHost, 8f, 80f);
+            VerticalLayoutGroup v = CreateStack(_contentHost, 6f, 76f);
 
             string[] tiers =
             {
@@ -315,7 +315,7 @@ namespace MubiPokemonUI
                 "Bậc 5 — CỰC ĐẠI: +200% HP/KI/SĐ, +25 Chí mạng (Dạng Giáp / Đặc Biệt)"
             };
             for (int i = 0; i < tiers.Length; i++)
-                AddInfoCard(v.transform, "BẬC " + (i + 1), tiers[i], MubiTheme.EvoTierColors[i], 62f);
+                AddInfoCard(v.transform, "BẬC " + (i + 1), tiers[i], MubiTheme.EvoTierColors[i], 46f);
 
             AddFooterButtons(
                 ("XEM BẬC HIỆN TẠI", MubiTheme.Cyan, new Color(0.05f, 0.08f, 0.14f, 1f), () => MubiCommandBridge.SendCommand("/xemtienhoa", "Đang xem bậc Tiến hoá đệ...")),

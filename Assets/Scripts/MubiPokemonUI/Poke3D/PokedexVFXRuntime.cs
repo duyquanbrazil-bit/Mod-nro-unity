@@ -1235,12 +1235,35 @@ namespace PokeMaster.UI
             if (_matCache.TryGetValue(key, out var cached) && cached != null)
                 return cached;
 
-            if (_vfxShader == null)
+            if (_vfxShader == null || !_vfxShader.isSupported)
             {
-                _vfxShader = Resources.Load<Shader>("Pokedex/VFX/PokedexVFX")
-                             ?? Shader.Find("PokeMaster/PokedexVFX")
-                             ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
-                             ?? Shader.Find("Universal Render Pipeline/Unlit");
+                bool isUrp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null;
+                Shader[] candidates = isUrp
+                    ? new[] {
+                        Resources.Load<Shader>("Pokedex/VFX/PokedexVFX"),
+                        Shader.Find("PokeMaster/PokedexVFX"),
+                        Shader.Find("Universal Render Pipeline/Particles/Unlit"),
+                        Shader.Find("Universal Render Pipeline/Unlit"),
+                        Resources.Load<Shader>("Shaders/PokeBuiltinVFX"),
+                        Shader.Find("Sprites/Default")
+                    }
+                    : new[] {
+                        Resources.Load<Shader>("Shaders/PokeBuiltinVFX"),
+                        Shader.Find("PokeMaster/PokeBuiltinVFX"),
+                        Shader.Find("Particles/Standard Unlit"),
+                        Shader.Find("Legacy Shaders/Particles/Additive"),
+                        Shader.Find("Sprites/Default")
+                    };
+                _vfxShader = null;
+                for (int i = 0; i < candidates.Length; i++)
+                {
+                    if (candidates[i] != null && candidates[i].isSupported)
+                    {
+                        _vfxShader = candidates[i];
+                        break;
+                    }
+                }
+                if (_vfxShader == null) _vfxShader = Shader.Find("Sprites/Default");
             }
 
             var mat = new Material(_vfxShader)

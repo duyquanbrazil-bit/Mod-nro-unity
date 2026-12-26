@@ -192,10 +192,10 @@ namespace MubiPokemonUI
             float y0 = y1 - 0.175f;
             var card = Box(parent, new Vector2(0.025f, y0), new Vector2(0.975f, y1), new Color(0.05f, 0.17f, 0.32f, 0.98f), tier.glowColor, 2.2f);
 
-            // Egg Icon slot with glowing border
-            var iconBox = Box(card.transform, new Vector2(0.02f, 0.10f), new Vector2(0.175f, 0.90f), new Color(0.03f, 0.10f, 0.22f), tier.glowColor, 1.8f);
+            // Egg Icon slot (clean borderless)
+            var iconBox = Box(card.transform, new Vector2(0.02f, 0.10f), new Vector2(0.175f, 0.90f), new Color(0.03f, 0.10f, 0.22f, 0.65f), Color.clear, 0f);
             Texture2D eggTex = PokeUiIconHelper.GetIconTexture(null, "egg", tier.glowColor);
-            AddIconChild(iconBox.transform, eggTex, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f));
+            AddIconChild(iconBox.transform, eggTex, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f));
 
             // Tier Badge + Title + Description
             var t = Label(card.transform, tier.title, 13, FontStyle.Bold, tier.glowColor, TextAnchor.UpperLeft);
@@ -256,14 +256,14 @@ namespace MubiPokemonUI
                     portrait = Resources.Load<Texture2D>("Pokedex/Heads/" + p.slug) ?? PokeUiIconHelper.GetIconTexture(null, "pokeball", col);
                 }
 
-                var tile = Box(_resultGrid, Vector2.zero, Vector2.one, new Color(0.06f, 0.20f, 0.38f, 0.98f), col, 2.2f);
+                var tile = Box(_resultGrid, Vector2.zero, Vector2.one, new Color(0.06f, 0.20f, 0.38f, 0.96f), Color.clear, 0f);
 
                 // Top rarity pill
-                var bStrip = Box(tile.transform, new Vector2(0.04f, 0.78f), new Vector2(0.96f, 0.96f), new Color(0.02f, 0.08f, 0.18f, 0.85f), col, 1f);
+                var bStrip = Box(tile.transform, new Vector2(0.04f, 0.80f), new Vector2(0.96f, 0.96f), new Color(0.02f, 0.08f, 0.18f, 0.82f), Color.clear, 0f);
                 Label(bStrip.transform, badge, 9, FontStyle.Bold, col, TextAnchor.MiddleCenter);
 
                 // Crisp Pet/Reward Portrait
-                AddIconChild(tile.transform, portrait, new Vector2(0.18f, 0.28f), new Vector2(0.82f, 0.76f));
+                AddIconChild(tile.transform, portrait, new Vector2(0.16f, 0.28f), new Vector2(0.84f, 0.78f));
 
                 // Name strip
                 var nTxt = Label(tile.transform, label, 10, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
@@ -280,9 +280,9 @@ namespace MubiPokemonUI
 
         static void MakeIconActionBtn(Transform parent, string label, string resPath, string fallbackKind, Vector2 min, Vector2 max, Color bg, UnityEngine.Events.UnityAction onClick, int fontSize = 13)
         {
-            var go = Box(parent, min, max, bg, Color.white, 1.5f);
+            var go = Box(parent, min, max, bg, Color.clear, 0f);
             go.AddComponent<Button>().onClick.AddListener(onClick);
-            AddIconChild(go.transform, PokeUiIconHelper.GetIconTexture(resPath, fallbackKind, bg), new Vector2(0.05f, 0.14f), new Vector2(0.28f, 0.86f));
+            AddIconChild(go.transform, PokeUiIconHelper.GetIconTexture(resPath, fallbackKind, bg), new Vector2(0.05f, 0.12f), new Vector2(0.28f, 0.88f));
             var lbl = Label(go.transform, label, fontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
             SetAnchor(lbl.rectTransform, new Vector2(0.28f, 0.04f), new Vector2(0.96f, 0.96f));
         }
@@ -303,7 +303,10 @@ namespace MubiPokemonUI
             var go = new GameObject("ChestBox"); go.transform.SetParent(parent, false);
             var img = go.AddComponent<Image>(); img.color = bg;
             SetAnchor(img.rectTransform, aMin, aMax);
-            var o = go.AddComponent<Outline>(); o.effectColor = border; o.effectDistance = new Vector2(thick, -thick);
+            if (thick > 0.05f && border.a > 0.01f)
+            {
+                var o = go.AddComponent<Outline>(); o.effectColor = border; o.effectDistance = new Vector2(thick, -thick);
+            }
             return go;
         }
 

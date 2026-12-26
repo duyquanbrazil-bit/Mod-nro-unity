@@ -120,8 +120,8 @@ namespace MubiPokemonUI
 
         private void CacheDockTexturesAndIconsOnce()
         {
-            _barBgTex = MakeSolidTex(new Color(0.03f, 0.08f, 0.18f, 0.86f));
-            _barBorderTex = MakeSolidTex(new Color(0.24f, 0.78f, 1.00f, 0.85f));
+            _barBgTex = MakeSolidTex(new Color(0.03f, 0.08f, 0.18f, 0.62f));
+            _barBorderTex = null;
 
             int n = ButtonLabels.Length;
             _btnTexNormal = new Texture2D[n];
@@ -131,11 +131,8 @@ namespace MubiPokemonUI
             for (int i = 0; i < n; i++)
             {
                 Color c = ButtonColors[i];
-                _btnTexNormal[i] = MakeRoundedBtnTex(c, Color.Lerp(c, Color.white, 0.40f));
-                _btnTexActive[i] = MakeRoundedBtnTex(
-                    new Color(Mathf.Min(1f, c.r + 0.18f), Mathf.Min(1f, c.g + 0.18f), Mathf.Min(1f, c.b + 0.18f), 1f),
-                    new Color(1f, 0.92f, 0.45f, 1f)
-                );
+                _btnTexNormal[i] = MakeBorderlessRoundedBtnTex(new Color(c.r * 0.55f, c.g * 0.55f, c.b * 0.55f, 0.80f));
+                _btnTexActive[i] = MakeBorderlessRoundedBtnTex(new Color(c.r * 0.85f, c.g * 0.85f, c.b * 0.85f, 0.96f));
                 _btnIcons[i] = PokeUiIconHelper.GetIconTexture(ButtonResourceIcons[i], ButtonFallbackKinds[i], c);
             }
         }
@@ -178,6 +175,7 @@ namespace MubiPokemonUI
         private void OpenModalByIndex(int index)
         {
             EnsureEventSystem();
+            PokeUiIconHelper.SuppressNroPointerAndChat(0.35f);
             MubiMusicManager.Instance?.PlaySFX("sfx_click");
 
             switch (index)
@@ -274,10 +272,10 @@ namespace MubiPokemonUI
             return tex;
         }
 
-        private static Texture2D MakeRoundedBtnTex(Color fill, Color border)
+        private static Texture2D MakeBorderlessRoundedBtnTex(Color fill)
         {
             const int S = 24;
-            const int R = 6;
+            const int R = 7;
             var tex = new Texture2D(S, S, TextureFormat.RGBA32, false);
             tex.filterMode = FilterMode.Bilinear;
             tex.wrapMode = TextureWrapMode.Clamp;
@@ -295,14 +293,13 @@ namespace MubiPokemonUI
                     {
                         tex.SetPixel(x, y, clear);
                     }
-                    else if (d >= R - 1.5f || x <= 1 || x >= S - 2 || y <= 1 || y >= S - 2)
-                    {
-                        tex.SetPixel(x, y, border);
-                    }
                     else
                     {
+                        float alpha = Mathf.Clamp01(R - d + 0.5f) * fill.a;
                         float grad = (float)y / S;
-                        tex.SetPixel(x, y, Color.Lerp(fill * 0.80f, Color.Lerp(fill, Color.white, 0.14f), grad));
+                        Color c = Color.Lerp(fill * 0.78f, Color.Lerp(fill, Color.white, 0.16f), grad);
+                        c.a = alpha;
+                        tex.SetPixel(x, y, c);
                     }
                 }
             }
@@ -322,13 +319,12 @@ namespace MubiPokemonUI
             float scale = Mathf.Clamp(Mathf.Min(sw / 1280f, sh / 720f), 0.70f, 2.2f);
 
             int count = ButtonLabels.Length;
-            float pad = Mathf.Round(5f * scale);
-            float gap = Mathf.Round(5f * scale);
-            float btnW = Mathf.Round(78f * scale);
+            float pad = Mathf.Round(4f * scale);
+            float gap = Mathf.Round(6f * scale);
+            float btnW = Mathf.Round(74f * scale);
             float btnH = Mathf.Round(54f * scale);
 
-            // Keep dock compact on the right half so it never overlaps top-left HP/KI bar, chat, or joystick
-            float maxTotalW = sw * 0.46f;
+            float maxTotalW = sw * 0.45f;
             float totalW = pad * 2f + count * btnW + (count - 1) * gap;
             if (totalW > maxTotalW)
             {
@@ -344,21 +340,11 @@ namespace MubiPokemonUI
             int fontSize = Mathf.Clamp(Mathf.RoundToInt(10.5f * scale), 9, 22);
             EnsureStyles(fontSize);
 
-            // Subtle glowing top-right container frame
-            GUI.Box(barRect, GUIContent.none, _barStyle);
-            if (_barBorderTex != null)
-            {
-                float b = Mathf.Max(1f, Mathf.Round(1.5f * scale));
-                GUI.DrawTexture(new Rect(barRect.x, barRect.y, barRect.width, b), _barBorderTex);
-                GUI.DrawTexture(new Rect(barRect.x, barRect.yMax - b, barRect.width, b), _barBorderTex);
-                GUI.DrawTexture(new Rect(barRect.x, barRect.y, b, barRect.height), _barBorderTex);
-                GUI.DrawTexture(new Rect(barRect.xMax - b, barRect.y, b, barRect.height), _barBorderTex);
-            }
-
+            // Soft borderless floating buttons (no harsh outer rectangle border!)
             float x = barRect.x + pad;
             float y = barRect.y + pad;
-            float iconSz = Mathf.Round(Mathf.Min(btnW * 0.44f, btnH * 0.52f));
-            float lblH = Mathf.Round(btnH * 0.36f);
+            float iconSz = Mathf.Round(Mathf.Min(btnW * 0.50f, btnH * 0.58f));
+            float lblH = Mathf.Round(btnH * 0.34f);
 
             for (int i = 0; i < count; i++)
             {
@@ -370,19 +356,17 @@ namespace MubiPokemonUI
                     return;
                 }
 
-                // Draw cached crisp icon centered in upper portion of button
                 if (_btnIcons != null && _btnIcons[i] != null)
                 {
                     Rect iconRect = new Rect(
                         btnRect.x + (btnRect.width - iconSz) * 0.5f,
-                        btnRect.y + Mathf.Round(4f * scale),
+                        btnRect.y + Mathf.Round(3f * scale),
                         iconSz,
                         iconSz
                     );
                     GUI.DrawTexture(iconRect, _btnIcons[i], ScaleMode.ScaleToFit, true);
                 }
 
-                // Draw crisp label in lower portion of button
                 Rect lblRect = new Rect(btnRect.x + 1f, btnRect.yMax - lblH - 1f, btnRect.width - 2f, lblH);
                 GUI.Label(lblRect, ButtonLabels[i], _labelStyle);
 

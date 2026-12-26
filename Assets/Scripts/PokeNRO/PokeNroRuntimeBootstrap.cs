@@ -106,7 +106,7 @@ namespace PokeNRO.UI
             {
                 if (_hudBtnObj != null)
                 {
-                    bool show = MubiCommandBridge.ShouldShowHud() && (_petModalObj == null || !_petModalObj.activeSelf);
+                    bool show = MubiCommandBridge.ShouldShowHud() && !PokeUiIconHelper.IsAnyPokemonModalOpen();
                     if (_hudBtnObj.activeSelf != show)
                         _hudBtnObj.SetActive(show);
                 }
@@ -378,7 +378,7 @@ namespace PokeNRO.UI
                         return false;
                     }
 
-                    img = WrapTexture(tex);
+                    img = WrapTexture(StripDarkNpcBackground(tex));
                     _npcTrainerImageCache[npcTemplateId] = img;
                 }
 
@@ -392,6 +392,71 @@ namespace PokeNRO.UI
             catch
             {
                 return false;
+            }
+        }
+
+        private static Texture2D StripDarkNpcBackground(Texture2D src)
+        {
+            if (src == null) return null;
+            try
+            {
+                int w = src.width, h = src.height;
+                RenderTexture rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+                RenderTexture prev = RenderTexture.active;
+                Graphics.Blit(src, rt);
+                RenderTexture.active = rt;
+                Texture2D copy = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                copy.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                RenderTexture.active = prev;
+                RenderTexture.ReleaseTemporary(rt);
+
+                Color32[] px = copy.GetPixels32();
+                // Sample corner background color (dark navy/black box in preview PNGs)
+                Color32 bg = px[0];
+                bool isDarkBg = (bg.r < 42 && bg.g < 48 && bg.b < 62 && bg.a > 200);
+                if (isDarkBg)
+                {
+                    bool[] visited = new bool[w * h];
+                    Queue<int> q = new Queue<int>();
+                    Action<int, int> enqueue = (x, y) =>
+                    {
+                        int idx = y * w + x;
+                        if (visited[idx]) return;
+                        Color32 c = px[idx];
+                        int dr = Mathf.Abs(c.r - bg.r);
+                        int dg = Mathf.Abs(c.g - bg.g);
+                        int db = Mathf.Abs(c.b - bg.b);
+                        if (dr + dg + db <= 45)
+                        {
+                            visited[idx] = true;
+                            q.Enqueue(idx);
+                        }
+                    };
+                    for (int x = 0; x < w; x++) { enqueue(x, 0); enqueue(x, h - 1); }
+                    for (int y = 0; y < h; y++) { enqueue(0, y); enqueue(w - 1, y); }
+                    while (q.Count > 0)
+                    {
+                        int idx = q.Dequeue();
+                        px[idx].a = 0;
+                        int x = idx % w;
+                        int y = idx / w;
+                        if (x > 0) enqueue(x - 1, y);
+                        if (x + 1 < w) enqueue(x + 1, y);
+                        if (y > 0) enqueue(x, y - 1);
+                        if (y + 1 < h) enqueue(x, y + 1);
+                    }
+                    copy.SetPixels32(px);
+                    copy.Apply();
+                    copy.filterMode = FilterMode.Bilinear;
+                    copy.wrapMode = TextureWrapMode.Clamp;
+                    return copy;
+                }
+                Destroy(copy);
+                return src;
+            }
+            catch
+            {
+                return src;
             }
         }
     }

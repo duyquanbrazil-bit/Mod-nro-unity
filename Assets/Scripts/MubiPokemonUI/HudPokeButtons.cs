@@ -63,7 +63,7 @@ namespace MubiPokemonUI
         {
             if (_hudBar != null)
             {
-                bool visible = MubiCommandBridge.ShouldShowHud() && (_modal == null || !_modal.IsOpen);
+                bool visible = MubiCommandBridge.ShouldShowHud() && !PokeUiIconHelper.IsAnyPokemonModalOpen() && (_modal == null || !_modal.IsOpen);
                 if (_hudBar.activeSelf != visible)
                     _hudBar.SetActive(visible);
             }

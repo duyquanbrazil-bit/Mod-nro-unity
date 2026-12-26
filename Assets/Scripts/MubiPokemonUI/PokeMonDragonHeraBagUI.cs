@@ -171,7 +171,8 @@ namespace MubiPokemonUI
             // Left Showcase Panel
             var leftPanel = Box(win.transform, new Vector2(0.015f, 0.03f), new Vector2(0.40f, 0.89f), SkyInner, NavyBorder, 2f);
             var stageBox = Box(leftPanel.transform, new Vector2(0.18f, 0.30f), new Vector2(0.82f, 0.96f), new Color(0.06f, 0.08f, 0.20f), Color.cyan, 1.5f);
-            var bgTex = Resources.Load<Texture2D>("Pokedex/BG/mubi_login_bg");
+            var bgTex = Resources.Load<Texture2D>("Pokedex/Backgrounds/mubi_login_bg")
+                     ?? Resources.Load<Texture2D>("Pokedex/BG/mubi_login_bg");
             if (bgTex != null)
             {
                 var rGo = new GameObject("StageBG"); rGo.transform.SetParent(stageBox.transform, false);
@@ -184,20 +185,20 @@ namespace MubiPokemonUI
             {
                 float y1 = 0.95f - r * 0.132f;
                 float y0 = y1 - 0.115f;
-                var sl = Box(leftPanel.transform, new Vector2(0.02f, y0), new Vector2(0.16f, y1), SlotBlue, new Color(0.32f, 0.80f, 1f), 1.5f);
-                AddIconChild(sl.transform, PokeUiIconHelper.GetIconTexture(null, "equip", new Color(0.24f, 0.74f, 1f)), new Vector2(0.18f, 0.28f), new Vector2(0.82f, 0.92f));
+                var sl = Box(leftPanel.transform, new Vector2(0.02f, y0), new Vector2(0.16f, y1), SlotBlue, Color.clear, 0f);
+                AddIconChild(sl.transform, PokeUiIconHelper.GetIconTexture(null, "equip", new Color(0.24f, 0.74f, 1f)), new Vector2(0.14f, 0.28f), new Vector2(0.86f, 0.94f));
                 var slTxt = Label(sl.transform, "TRANG BỊ", 7, FontStyle.Bold, Color.white, TextAnchor.LowerCenter);
                 SetAnchor(slTxt.rectTransform, new Vector2(0f, 0.02f), new Vector2(1f, 0.30f));
 
-                var sr = Box(leftPanel.transform, new Vector2(0.84f, y0), new Vector2(0.98f, y1), SlotBlue, new Color(1f, 0.80f, 0.24f), 1.5f);
-                AddIconChild(sr.transform, PokeUiIconHelper.GetIconTexture(null, "star", new Color(1f, 0.78f, 0.20f)), new Vector2(0.18f, 0.28f), new Vector2(0.82f, 0.92f));
+                var sr = Box(leftPanel.transform, new Vector2(0.84f, y0), new Vector2(0.98f, y1), SlotBlue, Color.clear, 0f);
+                AddIconChild(sr.transform, PokeUiIconHelper.GetIconTexture(null, "star", new Color(1f, 0.78f, 0.20f)), new Vector2(0.14f, 0.28f), new Vector2(0.86f, 0.94f));
                 var srTxt = Label(sr.transform, "PHỤ KIỆN", 7, FontStyle.Bold, Color.white, TextAnchor.LowerCenter);
                 SetAnchor(srTxt.rectTransform, new Vector2(0f, 0.02f), new Vector2(1f, 0.30f));
             }
 
-            var statCard = Box(leftPanel.transform, new Vector2(0.02f, 0.025f), new Vector2(0.98f, 0.275f), new Color(0.95f, 0.98f, 1f, 0.98f), NavyBorder, 2f);
-            var avatarBox = Box(statCard.transform, new Vector2(0.02f, 0.10f), new Vector2(0.23f, 0.90f), new Color(0.14f, 0.45f, 0.78f), NavyBorder, 1.5f);
-            AddIconChild(avatarBox.transform, PokeUiIconHelper.GetIconTexture("Pokedex/UI/pdx_btn_pokeball_gold", "pokeball", new Color(0.18f, 0.62f, 0.96f)), new Vector2(0.10f, 0.10f), new Vector2(0.90f, 0.90f));
+            var statCard = Box(leftPanel.transform, new Vector2(0.02f, 0.025f), new Vector2(0.98f, 0.275f), new Color(0.95f, 0.98f, 1f, 0.98f), NavyBorder, 1.5f);
+            var avatarBox = Box(statCard.transform, new Vector2(0.02f, 0.10f), new Vector2(0.23f, 0.90f), new Color(0.14f, 0.45f, 0.78f, 0.85f), Color.clear, 0f);
+            AddIconChild(avatarBox.transform, PokeUiIconHelper.GetIconTexture("Pokedex/UI/pdx_btn_pokeball_gold", "pokeball", new Color(0.18f, 0.62f, 0.96f)), new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f));
 
             _trainerStatsText = Label(statCard.transform,
                 "<b><color=#0E3A66>POKÉMON TRAINER S1</color></b>\n<color=#1D6FA5>Chạm vào ô đồ bên phải để Xem / Sử dụng!</color>",
@@ -205,7 +206,7 @@ namespace MubiPokemonUI
             SetAnchor(_trainerStatsText.rectTransform, new Vector2(0.25f, 0.08f), new Vector2(0.97f, 0.92f));
 
             // Right Panel: 4 Filter Tabs with Icons + Scrollable Item Grid
-            var rightPanel = Box(win.transform, new Vector2(0.415f, 0.03f), new Vector2(0.985f, 0.89f), SkyInner, NavyBorder, 2f);
+            var rightPanel = Box(win.transform, new Vector2(0.415f, 0.03f), new Vector2(0.985f, 0.89f), SkyInner, NavyBorder, 1.5f);
 
             _filterTabBgs.Clear();
             for (int i = 0; i < FilterDefs.Length; i++)
@@ -213,12 +214,12 @@ namespace MubiPokemonUI
                 int fIdx = i;
                 float x0 = 0.02f + i * 0.242f;
                 float x1 = x0 + 0.232f;
-                var ft = Box(rightPanel.transform, new Vector2(x0, 0.895f), new Vector2(x1, 0.98f), i == 0 ? TabOrange : TabBlue, Color.white, 1.5f);
+                var ft = Box(rightPanel.transform, new Vector2(x0, 0.895f), new Vector2(x1, 0.98f), i == 0 ? TabOrange : TabBlue, Color.clear, 0f);
                 _filterTabBgs.Add(ft.GetComponent<Image>());
                 ft.AddComponent<Button>().onClick.AddListener(() => SelectFilter((BagFilter)fIdx));
 
                 AddIconChild(ft.transform, PokeUiIconHelper.GetIconTexture(FilterDefs[i].resIcon, FilterDefs[i].fallbackKind, TabOrange),
-                    new Vector2(0.05f, 0.14f), new Vector2(0.26f, 0.86f));
+                    new Vector2(0.05f, 0.12f), new Vector2(0.26f, 0.88f));
                 var ftLbl = Label(ft.transform, FilterDefs[i].label, 12, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
                 SetAnchor(ftLbl.rectTransform, new Vector2(0.26f, 0.04f), new Vector2(0.97f, 0.96f));
             }
@@ -441,17 +442,20 @@ namespace MubiPokemonUI
                 var cImg = cell.GetComponent<Image>();
                 cImg.color = SlotBlue;
 
-                // Glowing rarity border
-                var ol = cell.AddComponent<Outline>();
-                ol.effectColor = entry.rarityColor;
-                ol.effectDistance = new Vector2(2f, -2f);
+                // Sleek top rarity accent bar (no harsh square border)
+                var barGo = new GameObject("RarityBar", typeof(RectTransform), typeof(Image));
+                barGo.transform.SetParent(cell.transform, false);
+                var barImg = barGo.GetComponent<Image>();
+                barImg.color = entry.rarityColor;
+                barImg.raycastTarget = false;
+                SetAnchor(barImg.rectTransform, new Vector2(0.08f, 0.94f), new Vector2(0.92f, 1f));
 
                 // Item Icon (Real SmallImage if live, otherwise Pokedex/BagIcons or procedural fallback)
                 var icoGo = new GameObject("Icon", typeof(RectTransform), typeof(RawImage));
                 icoGo.transform.SetParent(cell.transform, false);
                 var ri = icoGo.GetComponent<RawImage>();
                 ri.raycastTarget = false;
-                SetAnchor(ri.rectTransform, new Vector2(0.18f, 0.24f), new Vector2(0.82f, 0.94f));
+                SetAnchor(ri.rectTransform, new Vector2(0.16f, 0.26f), new Vector2(0.84f, 0.92f));
 
                 Texture2D fallbackTex = PokeUiIconHelper.GetIconTexture(entry.fallbackIconPath, entry.fallbackKind, entry.rarityColor);
                 if (entry.isLiveItem && entry.iconId >= 0)
@@ -663,7 +667,10 @@ namespace MubiPokemonUI
             var go = new GameObject("DHBox"); go.transform.SetParent(parent, false);
             var img = go.AddComponent<Image>(); img.color = bg;
             SetAnchor(img.rectTransform, aMin, aMax);
-            var o = go.AddComponent<Outline>(); o.effectColor = border; o.effectDistance = new Vector2(thick, -thick);
+            if (thick > 0.05f && border.a > 0.01f)
+            {
+                var o = go.AddComponent<Outline>(); o.effectColor = border; o.effectDistance = new Vector2(thick, -thick);
+            }
             return go;
         }
 

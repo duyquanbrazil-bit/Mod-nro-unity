@@ -86,23 +86,42 @@ namespace MubiPokemonUI
             }
 
             MubiCommandBridge.CloseLegacyNroPanel();
+            SuppressNroPointerAndChat(0.35f);
             Main.PauseNroGui = true;
         }
 
         /// <summary>
         /// Called when any Pokémon modal closes: if no modal remains open,
-        /// restores Main.PauseNroGui = false and ensures all 3D cameras / RenderTextures are shut down.
+        /// restores Main.PauseNroGui = false, suppresses leaked touch/chat, and ensures all 3D cameras are shut down.
         /// </summary>
         public static void OnModalClosed()
         {
             if (_closingOthers) return;
 
+            SuppressNroPointerAndChat(0.35f);
             bool anyOpen = IsAnyPokemonModalOpen();
             Main.PauseNroGui = anyOpen;
             if (!anyOpen)
             {
                 EnsureAll3DCamerasOff();
             }
+        }
+
+        public static void SuppressNroPointerAndChat(float durationSec = 0.35f)
+        {
+            Main.IgnoreNroInputUntil = Mathf.Max(Main.IgnoreNroInputUntil, Time.unscaledTime + durationSec);
+            try
+            {
+                GameCanvas.isPointerDown = false;
+                GameCanvas.isPointerClick = false;
+                GameCanvas.isPointerJustRelease = false;
+                if (ChatTextField.gI() != null && ChatTextField.gI().isShow)
+                {
+                    ChatTextField.gI().close();
+                    ChatTextField.gI().isShow = false;
+                }
+            }
+            catch { }
         }
 
         public static void EnsureAll3DCamerasOff()
@@ -164,7 +183,7 @@ namespace MubiPokemonUI
         }
 
         /// <summary>
-        /// Generates a crisp 64x64 circular/rounded badge icon texture once and caches it.
+        /// Generates a clean, borderless 64x64 transparent-background vector icon texture once and caches it.
         /// </summary>
         public static Texture2D GenerateProceduralBadge(string kind, Color accent)
         {
@@ -174,55 +193,20 @@ namespace MubiPokemonUI
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.hideFlags = HideFlags.HideAndDontSave;
 
-            Color bgDark = new Color(accent.r * 0.28f, accent.g * 0.28f, accent.b * 0.28f, 0.96f);
-            Color rimLight = Color.Lerp(accent, Color.white, 0.45f);
             Color gold = new Color(1f, 0.86f, 0.25f, 1f);
             Color white = Color.white;
             Color clear = new Color(0f, 0f, 0f, 0f);
-
             float half = (S - 1) * 0.5f;
-            float outerR = 29.5f;
-            float innerR = 25.5f;
 
             for (int y = 0; y < S; y++)
             {
                 for (int x = 0; x < S; x++)
                 {
-                    float nx = (x - half) / half; // -1..1
-                    float ny = (y - half) / half; // -1..1 (bottom=-1, top=+1)
-                    float dist = Mathf.Sqrt((x - half) * (x - half) + (y - half) * (y - half));
-
-                    if (dist > outerR + 1f)
-                    {
-                        tex.SetPixel(x, y, clear);
-                        continue;
-                    }
-
-                    // Smooth badge circle + glowing rim
-                    float alpha = Mathf.Clamp01(outerR + 0.8f - dist);
-                    Color px;
-                    if (dist >= innerR)
-                    {
-                        float rimT = Mathf.Clamp01((dist - innerR) / (outerR - innerR));
-                        px = Color.Lerp(accent, rimLight, 1f - rimT);
-                    }
-                    else
-                    {
-                        float sheen = Mathf.Clamp01((ny + 0.4f) * 0.5f);
-                        px = Color.Lerp(bgDark, accent * 0.65f, sheen);
-                    }
-                    px.a *= alpha;
-
-                    // Draw crisp vector glyph inside badge
+                    // Slightly zoom glyph (0.76 scale) so borderless icon fills the icon slot cleanly
+                    float nx = ((x - half) / half) * 0.72f;
+                    float ny = ((y - half) / half) * 0.72f;
                     Color? glyph = EvalGlyph(kind, nx, ny, accent, gold, white);
-                    if (glyph.HasValue && glyph.Value.a > 0.01f)
-                    {
-                        float ga = glyph.Value.a * alpha;
-                        px = Color.Lerp(px, glyph.Value, ga);
-                        px.a = Mathf.Max(px.a, ga);
-                    }
-
-                    tex.SetPixel(x, y, px);
+                    tex.SetPixel(x, y, glyph.HasValue ? glyph.Value : clear);
                 }
             }
 
