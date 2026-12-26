@@ -397,9 +397,11 @@ namespace MubiPokemonUI
                 {
                     if (string.Equals(DragonHeraPetUI.Roster[i].slug, r.grantPetSlug, StringComparison.OrdinalIgnoreCase))
                     {
+                        var pet = DragonHeraPetUI.Roster[i];
+                        bool isNew = PokePetProgressStore.UnlockPokemon(pet.slug, pet.tierLabel, out string bonus);
                         PokePetProgressStore.ActiveCompanionRosterIndex = i;
                         PokePetProgressStore.IsCompanionFollowing = true;
-                        sb.Append($"& Tặng Pet 3D {DragonHeraPetUI.Roster[i].name}!");
+                        sb.Append(isNew ? $"& MỞ KHÓA Pet 3D {pet.name}!" : $"& {pet.name} ({bonus})!");
                         break;
                     }
                 }

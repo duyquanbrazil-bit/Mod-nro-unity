@@ -41,23 +41,110 @@ namespace MubiPokemonUI
             public string failReason;
         }
 
+        public const string STARTER_SLUG = "eevee";
+
+        public static int GetStarterRosterIndex()
+        {
+            var r = DragonHeraPetUI.Roster;
+            for (int i = 0; i < r.Length; i++)
+                if (string.Equals(r[i].slug, STARTER_SLUG, StringComparison.OrdinalIgnoreCase))
+                    return i;
+            return 0;
+        }
+
+        public static bool IsOwned(string slug)
+        {
+            EnsureStarterInit();
+            if (string.IsNullOrEmpty(slug)) return false;
+            if (string.Equals(slug, STARTER_SLUG, StringComparison.OrdinalIgnoreCase)) return true;
+            return PlayerPrefs.GetInt(PFX + "OWN_V4_" + slug.ToLowerInvariant(), 0) == 1;
+        }
+
+        public static int GetOwnedCount()
+        {
+            EnsureStarterInit();
+            int c = 0;
+            var r = DragonHeraPetUI.Roster;
+            for (int i = 0; i < r.Length; i++)
+                if (IsOwned(r[i].slug)) c++;
+            return c;
+        }
+
+        /// <summary>
+        /// Unlocks a Pokémon from Gacha Egg Hatching, Boss Drop, Giftcode, or Top-Up.
+        /// Returns true if NEWLY unlocked; returns false if duplicate and converts it to Evolution Shards + EXP!
+        /// </summary>
+        public static bool UnlockPokemon(string slug, string tierLabel, out string bonusSummary)
+        {
+            EnsureStarterInit();
+            bonusSummary = "";
+            if (string.IsNullOrEmpty(slug)) return false;
+            string key = PFX + "OWN_V4_" + slug.ToLowerInvariant();
+            bool already = IsOwned(slug);
+            if (!already)
+            {
+                PlayerPrefs.SetInt(key, 1);
+                if (PlayerPrefs.GetInt(PFX + "LV_" + slug, 0) < 10)
+                    PlayerPrefs.SetInt(PFX + "LV_" + slug, 10);
+                PlayerPrefs.Save();
+                bonusSummary = "MỞ KHÓA MỚI!";
+                return true;
+            }
+
+            // Duplicate conversion into Shards + EXP
+            if (tierLabel == "THẦN THOẠI")
+            {
+                ShardsDynamax += 60; ExpStones += 20;
+                bonusSummary = "TRÙNG → +60 Dynamax, +20 EXP";
+            }
+            else if (tierLabel == "CỰC ĐẠI")
+            {
+                ShardsDynamax += 45; ExpStones += 15;
+                bonusSummary = "TRÙNG → +45 Dynamax, +15 EXP";
+            }
+            else if (tierLabel == "CỘNG HƯỞNG")
+            {
+                ShardsCongHuong += 35; ExpStones += 12;
+                bonusSummary = "TRÙNG → +35 Mảnh CH, +12 EXP";
+            }
+            else if (tierLabel == "BÁ CHỦ")
+            {
+                ShardsBaChu += 30; ExpStones += 10;
+                bonusSummary = "TRÙNG → +30 Mảnh BC, +10 EXP";
+            }
+            else
+            {
+                ShardsBaChu += 15; ExpStones += 8;
+                bonusSummary = "TRÙNG → +15 Mảnh BC, +8 EXP";
+            }
+            return false;
+        }
+
         private static void EnsureStarterInit()
         {
-            if (PlayerPrefs.GetInt(PFX + "INIT_V3", 0) == 1) return;
-            PlayerPrefs.SetInt(PFX + "INIT_V3", 1);
-            // Starter pack so player can immediately test upgrading & farming towards 300/300/1000
-            PlayerPrefs.SetInt(PFX + "MAT_BACHU", 320);
-            PlayerPrefs.SetInt(PFX + "MAT_CONGHUONG", 120);
-            PlayerPrefs.SetInt(PFX + "MAT_DYNAMAX", 250);
-            PlayerPrefs.SetInt(PFX + "MAT_EXP", 80);
-            PlayerPrefs.SetInt(PFX + "MAT_BERRY", 40);
-            PlayerPrefs.SetInt(PFX + "MAT_SKILLBOOK", 30);
-            PlayerPrefs.SetInt(PFX + "MAT_GEARSTONE", 40);
-            PlayerPrefs.SetInt(PFX + "MAT_TRAINPILL", 50);
-            PlayerPrefs.SetInt(PFX + "MAT_GENEDNA", 25);
-            PlayerPrefs.SetInt(PFX + "ARENA_PTS", 100);
-            PlayerPrefs.SetInt(PFX + "COMP_FOLLOW", 1);
-            PlayerPrefs.SetInt(PFX + "COMP_IDX", 0);
+            if (PlayerPrefs.GetInt(PFX + "INIT_V4_GACHA", 0) == 1) return;
+            PlayerPrefs.SetInt(PFX + "INIT_V4_GACHA", 1);
+            int starterIdx = GetStarterRosterIndex();
+            PlayerPrefs.SetInt(PFX + "OWN_V4_" + STARTER_SLUG, 1);
+            PlayerPrefs.SetInt(PFX + "COMP_IDX", starterIdx);
+            PlayerPrefs.SetInt(PFX + "TEAM_0", starterIdx);
+            PlayerPrefs.SetInt(PFX + "TEAM_1", starterIdx);
+            PlayerPrefs.SetInt(PFX + "TEAM_2", starterIdx);
+            if (PlayerPrefs.GetInt(PFX + "INIT_V3", 0) != 1)
+            {
+                PlayerPrefs.SetInt(PFX + "INIT_V3", 1);
+                PlayerPrefs.SetInt(PFX + "MAT_BACHU", 120);
+                PlayerPrefs.SetInt(PFX + "MAT_CONGHUONG", 60);
+                PlayerPrefs.SetInt(PFX + "MAT_DYNAMAX", 100);
+                PlayerPrefs.SetInt(PFX + "MAT_EXP", 50);
+                PlayerPrefs.SetInt(PFX + "MAT_BERRY", 25);
+                PlayerPrefs.SetInt(PFX + "MAT_SKILLBOOK", 20);
+                PlayerPrefs.SetInt(PFX + "MAT_GEARSTONE", 25);
+                PlayerPrefs.SetInt(PFX + "MAT_TRAINPILL", 30);
+                PlayerPrefs.SetInt(PFX + "MAT_GENEDNA", 15);
+                PlayerPrefs.SetInt(PFX + "ARENA_PTS", 100);
+                PlayerPrefs.SetInt(PFX + "COMP_FOLLOW", 1);
+            }
             PlayerPrefs.Save();
         }
 
@@ -370,35 +457,55 @@ namespace MubiPokemonUI
             return true;
         }
 
-        // === 3-SLOT ACTIVE ARENA SQUAD ===
-        public static int GetTeamSlotRosterIndex(int slot, int maxRoster = 48)
+        // === 3-SLOT ACTIVE ARENA SQUAD (OWNED ONLY) ===
+        public static int GetTeamSlotRosterIndex(int slot, int maxRoster = 106)
         {
             EnsureStarterInit();
             slot = Mathf.Clamp(slot, 0, 2);
-            int v = PlayerPrefs.GetInt(PFX + "TEAM_" + slot, slot);
-            return Mathf.Clamp(v, 0, Mathf.Max(0, maxRoster - 1));
+            int starter = GetStarterRosterIndex();
+            int v = Mathf.Clamp(PlayerPrefs.GetInt(PFX + "TEAM_" + slot, starter), 0, Mathf.Max(0, maxRoster - 1));
+            var r = DragonHeraPetUI.Roster;
+            if (v >= 0 && v < r.Length && IsOwned(r[v].slug)) return v;
+            return starter;
         }
 
         public static void SetTeamSlotRosterIndex(int slot, int rosterIdx)
         {
             EnsureStarterInit();
+            var r = DragonHeraPetUI.Roster;
+            if (rosterIdx < 0 || rosterIdx >= r.Length || !IsOwned(r[rosterIdx].slug)) return;
             slot = Mathf.Clamp(slot, 0, 2);
-            PlayerPrefs.SetInt(PFX + "TEAM_" + slot, Mathf.Max(0, rosterIdx));
+            PlayerPrefs.SetInt(PFX + "TEAM_" + slot, rosterIdx);
             PlayerPrefs.Save();
         }
 
-        public static int FindTeamSlotOfRosterIndex(int rosterIdx, int maxRoster = 48)
+        public static int FindTeamSlotOfRosterIndex(int rosterIdx, int maxRoster = 106)
         {
             for (int i = 0; i < 3; i++)
                 if (GetTeamSlotRosterIndex(i, maxRoster) == rosterIdx) return i;
             return -1;
         }
 
-        // === MAP COMPANION FOLLOWER ("Dắt pet đi theo phụ") ===
+        // === MAP COMPANION FOLLOWER ("Dắt pet đi theo phụ" — OWNED ONLY) ===
         public static int ActiveCompanionRosterIndex
         {
-            get { EnsureStarterInit(); return Mathf.Max(0, PlayerPrefs.GetInt(PFX + "COMP_IDX", 0)); }
-            set { EnsureStarterInit(); PlayerPrefs.SetInt(PFX + "COMP_IDX", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+            get
+            {
+                EnsureStarterInit();
+                int starter = GetStarterRosterIndex();
+                int v = PlayerPrefs.GetInt(PFX + "COMP_IDX", starter);
+                var r = DragonHeraPetUI.Roster;
+                if (v >= 0 && v < r.Length && IsOwned(r[v].slug)) return v;
+                return starter;
+            }
+            set
+            {
+                EnsureStarterInit();
+                var r = DragonHeraPetUI.Roster;
+                if (value < 0 || value >= r.Length || !IsOwned(r[value].slug)) return;
+                PlayerPrefs.SetInt(PFX + "COMP_IDX", value);
+                PlayerPrefs.Save();
+            }
         }
 
         public static bool IsCompanionFollowing

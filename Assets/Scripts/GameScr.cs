@@ -7059,8 +7059,7 @@ public class GameScr : mScreen, IChatable
                 GameMidlet.instance.exit();
                 break;
             case 110001:
-                GameCanvas.panel.setTypeMain();
-                GameCanvas.panel.show();
+                actMenu();
                 break;
             case 110004:
                 GameCanvas.menu.showMenu = false;

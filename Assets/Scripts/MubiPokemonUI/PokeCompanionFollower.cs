@@ -246,6 +246,7 @@ namespace MubiPokemonUI
             var prog = PokeLiveConfigManager.Current != null && PokeLiveConfigManager.Current.progression != null
                 ? PokeLiveConfigManager.Current.progression
                 : new LiveProgressionCfg();
+            PokePetProgressStore.UnlockPokemon(pet.slug, pet.tierLabel, out _);
             PokePetProgressStore.ActiveCompanionRosterIndex = idx;
             PokePetProgressStore.IsCompanionFollowing = true;
             PokePetProgressStore.ShardsBaChu += prog.bossDropBaChu;

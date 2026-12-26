@@ -370,41 +370,51 @@ namespace MubiPokemonUI
             var mat = new Material(_vfxShader);
             if (tex != null)
             {
-                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
                 if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
             }
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
-            else if (mat.HasProperty("_Color")) mat.SetColor("_Color", col);
-            if (mat.HasProperty("_Intensity")) mat.SetFloat("_Intensity", 1.45f);
+            Color vivid = new Color(
+                Mathf.Clamp01(col.r * 1.18f),
+                Mathf.Clamp01(col.g * 1.18f),
+                Mathf.Clamp01(col.b * 1.18f),
+                Mathf.Clamp01(col.a <= 0.01f ? 0.92f : col.a));
+            if (mat.HasProperty("_TintColor")) mat.SetColor("_TintColor", vivid);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", vivid);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", vivid);
+            if (mat.HasProperty("_Intensity")) mat.SetFloat("_Intensity", 1.85f);
             if (mat.HasProperty("_IsAdditive")) mat.SetFloat("_IsAdditive", additive ? 1f : 0f);
             if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", additive ? (float)BlendMode.One : (float)BlendMode.OneMinusSrcAlpha);
             if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
             if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
-            mat.renderQueue = (int)RenderQueue.Transparent + 25;
+            mat.renderQueue = (int)RenderQueue.Transparent + 35;
             return mat;
         }
 
         private static Color ResolveElementColor(string el, Color fallback)
         {
-            if (el.Contains("fire") || el.Contains("lửa")) return new Color(1f, 0.42f, 0.08f, 0.95f);
-            if (el.Contains("electric") || el.Contains("điện")) return new Color(1f, 0.92f, 0.18f, 0.95f);
-            if (el.Contains("water") || el.Contains("nước")) return new Color(0.18f, 0.72f, 1f, 0.95f);
-            if (el.Contains("ice") || el.Contains("băng")) return new Color(0.55f, 0.94f, 1f, 0.95f);
-            if (el.Contains("grass") || el.Contains("cỏ")) return new Color(0.26f, 0.92f, 0.36f, 0.95f);
-            if (el.Contains("ghost") || el.Contains("dark") || el.Contains("ma")) return new Color(0.76f, 0.24f, 1f, 0.95f);
-            if (el.Contains("fairy") || el.Contains("tiên")) return new Color(1f, 0.46f, 0.85f, 0.95f);
-            if (el.Contains("dragon") || el.Contains("rồng")) return new Color(0.38f, 0.56f, 1f, 0.95f);
-            if (el.Contains("light") || el.Contains("psychic")) return new Color(1f, 0.92f, 0.42f, 0.95f);
-            if (el.Contains("steel") || el.Contains("thép")) return new Color(0.78f, 0.90f, 1f, 0.95f);
-            return new Color(fallback.r, fallback.g, fallback.b, 0.95f);
+            if (el.Contains("fire") || el.Contains("lửa")) return new Color(1f, 0.44f, 0.10f, 0.96f);
+            if (el.Contains("electric") || el.Contains("điện")) return new Color(1f, 0.92f, 0.18f, 0.96f);
+            if (el.Contains("water") || el.Contains("nước")) return new Color(0.18f, 0.78f, 1f, 0.96f);
+            if (el.Contains("ice") || el.Contains("băng")) return new Color(0.55f, 0.96f, 1f, 0.96f);
+            if (el.Contains("grass") || el.Contains("cỏ")) return new Color(0.26f, 0.94f, 0.42f, 0.96f);
+            if (el.Contains("ghost") || el.Contains("dark") || el.Contains("ma")) return new Color(0.78f, 0.28f, 1f, 0.96f);
+            if (el.Contains("fairy") || el.Contains("tiên")) return new Color(1f, 0.48f, 0.88f, 0.96f);
+            if (el.Contains("dragon") || el.Contains("rồng")) return new Color(0.36f, 0.62f, 1f, 0.96f);
+            if (el.Contains("light") || el.Contains("psychic")) return new Color(1f, 0.92f, 0.42f, 0.96f);
+            if (el.Contains("steel") || el.Contains("thép")) return new Color(0.78f, 0.92f, 1f, 0.96f);
+            return new Color(fallback.r, fallback.g, fallback.b, 0.96f);
         }
 
         private static void EnsureAssets()
         {
             if (_vfxShader == null || !_vfxShader.isSupported)
             {
-                _vfxShader = Resources.Load<Shader>("Shaders/PokeBuiltinVFX")
+                // Guaranteed Built-in RP Android additive particle shaders first!
+                _vfxShader = Shader.Find("Mobile/Particles/Additive")
+                          ?? Shader.Find("Legacy Shaders/Particles/Additive")
+                          ?? Shader.Find("Particles/Additive")
+                          ?? Resources.Load<Shader>("Shaders/PokeBuiltinVFX")
                           ?? Shader.Find("PokeMaster/PokeBuiltinVFX")
                           ?? Shader.Find("Sprites/Default");
             }
@@ -424,9 +434,11 @@ namespace MubiPokemonUI
                 {
                     float dx = (x - c) / c, dy = (y - c) / c;
                     float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float ang = Mathf.Atan2(dy, dx);
+                    float rays = 0.78f + 0.22f * Mathf.Abs(Mathf.Sin(ang * 4f));
                     float a = ring
-                        ? Mathf.Clamp01(Mathf.Exp(-Mathf.Pow((r - 0.82f) * 14f, 2f)) + Mathf.Exp(-Mathf.Pow((r - 0.54f) * 16f, 2f)) * 0.65f)
-                        : Mathf.Clamp01(Mathf.Pow(Mathf.Max(0f, 1f - r), 1.8f));
+                        ? Mathf.Clamp01((Mathf.Exp(-Mathf.Pow((r - 0.84f) * 14f, 2f)) + Mathf.Exp(-Mathf.Pow((r - 0.56f) * 16f, 2f)) * 0.70f) * (r <= 1f ? 1f : 0f))
+                        : Mathf.Clamp01(Mathf.Pow(Mathf.Max(0f, 1f - r), 1.65f) * rays);
                     px[y * sz + x] = new Color(1f, 1f, 1f, a);
                 }
             }

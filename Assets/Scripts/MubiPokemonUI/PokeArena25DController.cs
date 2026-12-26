@@ -1038,38 +1038,151 @@ namespace MubiPokemonUI
 
             int skLv = actor.isPlayerSide ? PokePetProgressStore.GetSkillLevel(actor.slug, skillIdx) : 1;
             float lvBoost = 1f + (skLv - 1) * 0.08f;
+            int hitTicks = isUltimate ? 4 : (isAoE ? 3 : 2);
             int totalDmgShown = 0;
             bool anyCrit = false;
 
-            foreach (var tgt in targets)
+            // Real-time multi-hit damage cascade right over each hit 3D Pokémon!
+            for (int tick = 0; tick < hitTicks; tick++)
             {
-                bool crit = UnityEngine.Random.value < 0.28f;
-                if (crit) anyCrit = true;
-                int dmg = Mathf.RoundToInt(actor.atk * sk.dmgMult * lvBoost * (crit ? 1.5f : 1f) * UnityEngine.Random.Range(0.92f, 1.08f));
-                totalDmgShown += dmg;
-                tgt.hp = Mathf.Max(0, tgt.hp - dmg);
-                tgt.rage = Mathf.Min(100, tgt.rage + 15);
-                RefreshUnitHUD(tgt);
-                if (!tgt.IsAlive && _petNodes.TryGetValue(tgt, out var tNode)) tNode.gameObject.SetActive(false);
+                bool isFinalTick = (tick == hitTicks - 1);
+                foreach (var tgt in targets)
+                {
+                    if (!tgt.IsAlive) continue;
+                    bool crit = UnityEngine.Random.value < (isFinalTick ? 0.36f : 0.22f);
+                    if (crit) anyCrit = true;
+
+                    float baseFull = actor.atk * sk.dmgMult * lvBoost * UnityEngine.Random.Range(0.92f, 1.08f);
+                    int tickDmg = Mathf.Max(120, Mathf.RoundToInt((baseFull / hitTicks) * (isFinalTick ? 1.25f : 0.90f) * (crit ? 1.5f : 1f)));
+                    totalDmgShown += tickDmg;
+
+                    tgt.hp = Mathf.Max(0, tgt.hp - tickDmg);
+                    tgt.rage = Mathf.Min(100, tgt.rage + (isFinalTick ? 12 : 4));
+                    RefreshUnitHUD(tgt);
+
+                    // Spawn real-time animated floating damage popup directly over this hit 3D Pokémon!
+                    SpawnFloatingDamageOverUnit(tgt, tickDmg, crit, sk.element, kit.themeColor, tick);
+
+                    // 3D Impact Recoil + 2D screen hit-burst flash
+                    if (_petNodes.TryGetValue(tgt, out var tNode) && tNode != null)
+                    {
+                        StartCoroutine(CoHitRecoil(tNode, tgt.isPlayerSide ? -0.36f : 0.36f));
+                        if (_arenaCam != null)
+                        {
+                            Vector3 vp = _arenaCam.WorldToViewportPoint(tNode.position + Vector3.up * 0.9f);
+                            MubiSkillVFXManager.Instance?.PlaySkillBurst(sk.name + "_" + tick, new Vector2(Mathf.Clamp01(vp.x), Mathf.Clamp01(vp.y)), kit.themeColor);
+                        }
+                        if (!tgt.IsAlive) tNode.gameObject.SetActive(false);
+                    }
+                }
+
+                if (_floatingDmgText != null)
+                    _floatingDmgText.text = (anyCrit ? "<color=#FF4455>★ BẠO KÍCH! </color>" : "<color=#FFD700>SÁT THƯƠNG: </color>") + $"<color=#FFFFFF>-{totalDmgShown:N0} HP</color>";
+
+                // Brief impact camera punch on every hit tick!
+                if (_arenaCam != null)
+                    _arenaCam.transform.localPosition = _camBasePos + UnityEngine.Random.insideUnitSphere * (isUltimate ? 0.24f : 0.11f);
+
+                yield return new WaitForSecondsRealtime(0.11f / _battleSpeed);
             }
+
             RefreshUnitHUD(actor);
 
-            if (_floatingDmgText != null)
-                _floatingDmgText.text = (anyCrit ? "<color=#FF4444>CHÍ MẠNG! </color>" : "") + $"-{totalDmgShown:N0} HP";
-
-            // Camera impact shake + smooth return
+            // Smooth camera settle + return attacker to formation
             float sh = 0f;
-            while (sh < 0.36f)
+            while (sh < 0.22f)
             {
                 sh += Time.unscaledDeltaTime * _battleSpeed;
-                float amp = sh < 0.18f ? (isUltimate ? 0.26f : 0.11f) : 0f;
-                _arenaCam.transform.localPosition = _camBasePos + UnityEngine.Random.insideUnitSphere * amp;
+                float u = Mathf.Clamp01(sh / 0.22f);
+                _arenaCam.transform.localPosition = Vector3.Lerp(_arenaCam.transform.localPosition, _camBasePos, u);
+                _arenaCam.fieldOfView = Mathf.Lerp(_arenaCam.fieldOfView, 34f, u);
+                node.localPosition = Vector3.Lerp(dashPos, origPos, u);
                 yield return null;
             }
             _arenaCam.transform.localPosition = _camBasePos;
             _arenaCam.fieldOfView = 34f;
             node.localPosition = origPos;
             if (_floatingDmgText != null) _floatingDmgText.text = "";
+        }
+
+        private IEnumerator CoHitRecoil(Transform tNode, float kickX)
+        {
+            if (tNode == null) yield break;
+            Vector3 rest = tNode.localPosition;
+            Vector3 kicked = rest + new Vector3(kickX, 0.12f, 0f);
+            float e = 0f;
+            while (e < 0.14f)
+            {
+                if (tNode == null) yield break;
+                e += Time.unscaledDeltaTime * _battleSpeed;
+                float u = Mathf.Clamp01(e / 0.14f);
+                tNode.localPosition = u < 0.4f ? Vector3.Lerp(rest, kicked, u / 0.4f) : Vector3.Lerp(kicked, rest, (u - 0.4f) / 0.6f);
+                yield return null;
+            }
+            if (tNode != null) tNode.localPosition = rest;
+        }
+
+        private void SpawnFloatingDamageOverUnit(BattlePet tgt, int dmg, bool crit, string element, Color elemCol, int tickIdx)
+        {
+            if (_battleHudRoot == null || _arenaCam == null) return;
+            if (!_petNodes.TryGetValue(tgt, out var tNode) || tNode == null) return;
+
+            Vector3 vp = _arenaCam.WorldToViewportPoint(tNode.position + Vector3.up * 1.45f);
+            float vx = Mathf.Clamp(vp.x + UnityEngine.Random.Range(-0.045f, 0.045f), 0.10f, 0.90f);
+            float vy = Mathf.Clamp(vp.y + tickIdx * 0.032f, 0.22f, 0.84f);
+
+            var go = new GameObject("FloatDmg_" + tickIdx, typeof(RectTransform), typeof(Text));
+            go.transform.SetParent(_battleHudRoot.transform, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(vx, vy);
+            rt.anchorMax = new Vector2(vx, vy);
+            rt.sizeDelta = new Vector2(320f, 64f);
+            rt.anchoredPosition = Vector2.zero;
+
+            var txt = go.GetComponent<Text>();
+            txt.font = MubiTheme.DefaultFont;
+            txt.fontSize = crit ? 32 : 24;
+            txt.fontStyle = FontStyle.Bold;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.supportRichText = true;
+            txt.raycastTarget = false;
+            txt.color = crit ? new Color(1f, 0.30f, 0.24f, 1f) : Color.Lerp(Color.white, elemCol, 0.35f);
+            txt.text = crit
+                ? $"<color=#FFE044>★ BẠO KÍCH!</color>\n-{dmg:N0}"
+                : $"-{dmg:N0}";
+
+            var ol = go.AddComponent<Outline>();
+            ol.effectColor = new Color(0.02f, 0.03f, 0.08f, 0.96f);
+            ol.effectDistance = new Vector2(2f, -2f);
+
+            StartCoroutine(CoAnimateFloatingDamage(rt, txt, crit));
+        }
+
+        private IEnumerator CoAnimateFloatingDamage(RectTransform rt, Text txt, bool crit)
+        {
+            float dur = 0.88f;
+            float e = 0f;
+            Vector2 start = Vector2.zero;
+            Vector2 end = new Vector2(0f, crit ? 92f : 68f);
+            Color baseCol = txt != null ? txt.color : Color.white;
+            while (e < dur)
+            {
+                if (rt == null || txt == null) yield break;
+                e += Time.unscaledDeltaTime;
+                float u = Mathf.Clamp01(e / dur);
+                float ease = 1f - Mathf.Pow(1f - u, 3f);
+                rt.anchoredPosition = Vector2.Lerp(start, end, ease);
+                float sc = u < 0.18f ? Mathf.Lerp(0.6f, crit ? 1.32f : 1.12f, u / 0.18f) : Mathf.Lerp(crit ? 1.32f : 1.12f, 0.94f, (u - 0.18f) / 0.82f);
+                rt.localScale = Vector3.one * sc;
+                if (u > 0.65f)
+                {
+                    var c = baseCol;
+                    c.a = Mathf.Clamp01(1f - (u - 0.65f) / 0.35f);
+                    txt.color = c;
+                }
+                yield return null;
+            }
+            if (rt != null) Destroy(rt.gameObject);
         }
 
         private void RefreshUnitHUD(BattlePet p)
@@ -1085,15 +1198,24 @@ namespace MubiPokemonUI
         {
             var go = new GameObject("Panel", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
-            var img = go.GetComponent<Image>(); img.color = c;
+            var img = go.GetComponent<Image>();
+            img.sprite = MubiTheme.RoundedSprite;
+            img.type = Image.Type.Sliced;
+            img.color = c;
             SetAnchor(img.rectTransform, aMin, aMax);
             return go;
         }
 
         private static Button CreateBtn(Transform parent, Vector2 aMin, Vector2 aMax, Color c, string label, out Text txtOut)
         {
-            var go = CreatePanel(parent, aMin, aMax, c);
-            var btn = go.AddComponent<Button>();
+            var go = new GameObject("ArenaBtn", typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var img = go.GetComponent<Image>();
+            img.sprite = MubiTheme.GlossySprite;
+            img.type = Image.Type.Sliced;
+            img.color = c;
+            SetAnchor(img.rectTransform, aMin, aMax);
+            var btn = go.GetComponent<Button>();
             txtOut = CreateText(go.transform, label, 13, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
             Stretch(txtOut.rectTransform);
             return btn;

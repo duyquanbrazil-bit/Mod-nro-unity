@@ -194,18 +194,7 @@ namespace MubiPokemonUI
             "Thuộc Tính", "Thân Mật", "Kỹ Năng", "Trang Bị", "Huấn Luyện", "Tiến Hoá", "Gen"
         };
 
-        private static readonly string[] TabBackdropRes =
-        {
-            "UI/Pet7Tabs/tab_01_attribute",
-            "UI/Pet7Tabs/tab_02_friendship",
-            "UI/Pet7Tabs/tab_03_skill",
-            "UI/Pet7Tabs/tab_04_equip",
-            "UI/Pet7Tabs/tab_05_train",
-            "UI/Pet7Tabs/tab_06_evolve",
-            "UI/Pet7Tabs/tab_07_gene"
-        };
-
-        private static readonly string[] TierFilterLabels = { "Tất Cả", "Thần", "Cực Đại", "CH/BC", "SSR+" };
+        private static readonly string[] TierFilterLabels = { "Đang Có", "Tất Cả", "Thần", "Cực Đại", "CH/BC", "SSR+" };
 
         private static Sprite LoadPdxSprite(string path)
         {
@@ -233,21 +222,24 @@ namespace MubiPokemonUI
         private Pokedex3DStageController _stage3D;
         private RawImage _stage3DView;
         private RawImage _stageBackdrop;
+        private Text _windowTitleText;
         private Text _stageHeaderText;
         private Text _statusBannerText;
         private Text _companionBtnText;
         private Image _companionBtnBg;
 
-        private int _selectedIdx = 0;
+        private int _selectedIdx = -1;
         private int _activeTeamSlot = 0;
         private int _activeRightTab = 0;
-        private int _activeTierFilter = 0;
+        private int _activeTierFilter = 1; // 0 = Đang Có, 1 = Tất Cả (Owned sorted first!)
 
         private readonly List<GameObject> _cardObjects = new List<GameObject>();
         private readonly List<Image> _cardBgs = new List<Image>();
+        private readonly List<RawImage> _cardHeads = new List<RawImage>();
+        private readonly List<GameObject> _cardLockBadges = new List<GameObject>();
         private readonly List<Image> _cardSelectGlows = new List<Image>();
         private readonly List<Text> _cardSubTexts = new List<Text>();
-        private readonly Image[] _filterBtnBgs = new Image[5];
+        private readonly Image[] _filterBtnBgs = new Image[6];
         private readonly Image[] _tabBtnBgs = new Image[7];
         private Sprite _tabSpriteGold;
         private Sprite _tabSpriteBlue;
@@ -280,7 +272,12 @@ namespace MubiPokemonUI
                 if (_stage3DView != null) _stage3DView.texture = _stage3D.StageRenderTexture;
             }
 
+            if (_selectedIdx < 0 || _selectedIdx >= Roster.Length)
+                _selectedIdx = PokePetProgressStore.ActiveCompanionRosterIndex;
+
             _activeRightTab = Mathf.Clamp(startTab, 0, 6);
+            RefreshAllCardsOwnershipAndOrder();
+            ApplyTierFilter(_activeTierFilter);
             RefreshTeamSlotBar();
             SelectPet(_selectedIdx);
             MubiMusicManager.Instance?.PlayBGM("bgm_pokedex");
@@ -308,35 +305,65 @@ namespace MubiPokemonUI
             _stage3D.Initialize();
         }
 
+        private void RefreshAllCardsOwnershipAndOrder()
+        {
+            int ownedCnt = PokePetProgressStore.GetOwnedCount();
+            if (_windowTitleText != null)
+                _windowTitleText.text = $"POKÉDEX 3D & PET 7-TAB  •  <color=#66FFAA>SỞ HỮU {ownedCnt}/{Roster.Length}</color>";
+
+            // Sort Owned Pokémon cleanly to the top while preserving original order within Owned / Locked
+            int sibIdx = 0;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                bool wantOwned = (pass == 0);
+                for (int i = 0; i < _cardObjects.Count && i < Roster.Length; i++)
+                {
+                    var p = Roster[i];
+                    bool owned = PokePetProgressStore.IsOwned(p.slug);
+                    if (owned != wantOwned) continue;
+                    _cardObjects[i].transform.SetSiblingIndex(sibIdx++);
+                    if (i < _cardHeads.Count && _cardHeads[i] != null)
+                        _cardHeads[i].color = owned ? Color.white : new Color(0.28f, 0.34f, 0.45f, 0.88f);
+                    if (i < _cardLockBadges.Count && _cardLockBadges[i] != null)
+                        _cardLockBadges[i].SetActive(!owned);
+                    if (i < _cardSubTexts.Count && _cardSubTexts[i] != null)
+                    {
+                        _cardSubTexts[i].text = owned ? ("Lv." + PokePetProgressStore.GetLevel(p.slug)) : "🔒 Chưa có";
+                        _cardSubTexts[i].color = owned ? p.tierColor : new Color(0.55f, 0.64f, 0.78f);
+                    }
+                }
+            }
+        }
+
         private void ApplyTierFilter(int filterIdx)
         {
             _activeTierFilter = Mathf.Clamp(filterIdx, 0, TierFilterLabels.Length - 1);
             for (int f = 0; f < _filterBtnBgs.Length; f++)
             {
                 if (_filterBtnBgs[f] != null)
-                    _filterBtnBgs[f].color = (f == _activeTierFilter)
-                        ? new Color(0.96f, 0.62f, 0.12f, 1f)
-                        : new Color(0.09f, 0.22f, 0.42f, 0.96f);
+                    _filterBtnBgs[f].color = (f == _activeTierFilter) ? MubiTheme.BtnGold : MubiTheme.BtnSlate;
             }
 
             for (int i = 0; i < _cardObjects.Count && i < Roster.Length; i++)
             {
                 string tl = Roster[i].tierLabel;
-                bool show = _activeTierFilter == 0
-                    || (_activeTierFilter == 1 && tl == "THẦN THOẠI")
-                    || (_activeTierFilter == 2 && tl == "CỰC ĐẠI")
-                    || (_activeTierFilter == 3 && (tl == "CỘNG HƯỞNG" || tl == "BÁ CHỦ"))
-                    || (_activeTierFilter == 4 && (tl == "SSR" || tl == "HIẾM" || tl == "THƯỜNG"));
+                bool owned = PokePetProgressStore.IsOwned(Roster[i].slug);
+                bool show = (_activeTierFilter == 0 && owned)
+                    || (_activeTierFilter == 1)
+                    || (_activeTierFilter == 2 && tl == "THẦN THOẠI")
+                    || (_activeTierFilter == 3 && tl == "CỰC ĐẠI")
+                    || (_activeTierFilter == 4 && (tl == "CỘNG HƯỞNG" || tl == "BÁ CHỦ"))
+                    || (_activeTierFilter == 5 && (tl == "SSR" || tl == "HIẾM" || tl == "THƯỜNG"));
                 _cardObjects[i].SetActive(show);
             }
         }
 
         private void BuildUI()
         {
-            _tabSpriteGold = LoadPdxSprite("Pokedex/UI/pdx_tab_gold");
-            _tabSpriteBlue = LoadPdxSprite("Pokedex/UI/pdx_tab_blue");
-            var selectGlowSprite = LoadPdxSprite("Pokedex/UI/pdx_card_select");
-            var closeSprite = LoadPdxSprite("Pokedex/UI/pdx_btn_close");
+            var goldFrameTex = Resources.Load<Texture2D>("UI/mubi_card_frame_gold");
+            Sprite goldFrameSp = goldFrameTex != null
+                ? Sprite.Create(goldFrameTex, new Rect(0, 0, goldFrameTex.width, goldFrameTex.height), new Vector2(0.5f, 0.5f), 100f)
+                : null;
 
             var cgo = new GameObject("PokePet7Tab3D_Canvas");
             DontDestroyOnLoad(cgo);
@@ -351,33 +378,40 @@ namespace MubiPokemonUI
 
             _root = new GameObject("Pet7TabRoot", typeof(RectTransform), typeof(Image));
             _root.transform.SetParent(cgo.transform, false);
-            _root.GetComponent<Image>().color = new Color(0.01f, 0.04f, 0.11f, 0.96f);
+            _root.GetComponent<Image>().color = MubiTheme.BgOverlay;
             Stretch(_root.GetComponent<RectTransform>());
 
-            // Centered fixed-ratio shell (1236x688) with glossy border so ultra-wide phones never distort
+            // Unified Safe-Area Royal Obsidian-Sapphire & Brushed Gold Shell (1184x634)
             var win = new GameObject("Window", typeof(RectTransform), typeof(Image));
             win.transform.SetParent(_root.transform, false);
             var winImg = win.GetComponent<Image>();
             winImg.sprite = MubiTheme.RoundedSprite;
             winImg.type = Image.Type.Sliced;
-            winImg.color = new Color(0.03f, 0.08f, 0.19f, 0.99f);
+            winImg.color = MubiTheme.ShellBg;
             var winOl = win.AddComponent<Outline>();
-            winOl.effectColor = new Color(0.24f, 0.72f, 1f, 0.65f);
+            winOl.effectColor = MubiTheme.GoldBorder;
             winOl.effectDistance = new Vector2(2f, -2f);
             var wrt = win.GetComponent<RectTransform>();
             wrt.anchorMin = new Vector2(0.5f, 0.5f);
             wrt.anchorMax = new Vector2(0.5f, 0.5f);
-            wrt.sizeDelta = new Vector2(1236f, 688f);
+            wrt.sizeDelta = new Vector2(1184f, 634f);
 
-            // Top Header
-            var topBar = Box(win.transform, new Vector2(0f, 0.912f), new Vector2(1f, 1f), new Color(0.04f, 0.14f, 0.32f, 1f));
-            var title = Label(topBar.transform, $"POKÉDEX 3D & PET 7-TAB ({Roster.Length} LOÀI 3D)", 19, FontStyle.Bold, new Color(1f, 0.90f, 0.32f), TextAnchor.MiddleLeft);
-            SetAnchor(title.rectTransform, new Vector2(0.015f, 0.05f), new Vector2(0.44f, 0.95f));
+            // ==================== SLIM UNIFIED HEADER ====================
+            var topBar = Box(win.transform, new Vector2(0.006f, 0.908f), new Vector2(0.994f, 0.992f), MubiTheme.HeaderBg);
+            _windowTitleText = Label(topBar.transform, $"✦ POKÉMON 3D • SỞ HỮU 1/{Roster.Length}", 14, FontStyle.Bold, MubiTheme.Gold, TextAnchor.MiddleLeft);
+            SetAnchor(_windowTitleText.rectTransform, new Vector2(0.014f, 0.05f), new Vector2(0.305f, 0.95f));
 
-            // 7-Tab Bar on Right Half of Header
+            // Quick Gacha Egg Hatch pill right in header!
+            MakeAnchoredBtn(topBar.transform, "🥚 QUAY PET", MubiTheme.BtnGold, new Vector2(0.310f, 0.14f), new Vector2(0.410f, 0.86f), 10, () =>
+            {
+                Close();
+                PokeMonPetChestUI.Open();
+            });
+
+            // Unified 7-Tab Pill Rail (100% same GlossySprite language — zero clashing external textures!)
             var tabStrip = new GameObject("SevenTabBar", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             tabStrip.transform.SetParent(topBar.transform, false);
-            SetAnchor(tabStrip.GetComponent<RectTransform>(), new Vector2(0.445f, 0.09f), new Vector2(0.938f, 0.91f));
+            SetAnchor(tabStrip.GetComponent<RectTransform>(), new Vector2(0.422f, 0.13f), new Vector2(0.936f, 0.87f));
             var thlg = tabStrip.GetComponent<HorizontalLayoutGroup>();
             thlg.spacing = 4f; thlg.childControlWidth = true; thlg.childControlHeight = true;
             thlg.childForceExpandWidth = true; thlg.childForceExpandHeight = true;
@@ -388,30 +422,27 @@ namespace MubiPokemonUI
                 var tb = new GameObject("Tab_" + t, typeof(RectTransform), typeof(Image), typeof(Button));
                 tb.transform.SetParent(tabStrip.transform, false);
                 _tabBtnBgs[t] = tb.GetComponent<Image>();
-                if (_tabSpriteBlue != null) { _tabBtnBgs[t].sprite = _tabSpriteBlue; _tabBtnBgs[t].color = Color.white; }
-                else { _tabBtnBgs[t].sprite = MubiTheme.RoundedSprite; _tabBtnBgs[t].type = Image.Type.Sliced; _tabBtnBgs[t].color = new Color(0.08f, 0.24f, 0.48f, 1f); }
-                Label(tb.transform, SevenTabNames[t], 11, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                _tabBtnBgs[t].sprite = MubiTheme.GlossySprite;
+                _tabBtnBgs[t].type = Image.Type.Sliced;
+                _tabBtnBgs[t].color = MubiTheme.BtnSlate;
+                Label(tb.transform, SevenTabNames[t], 10, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
                 tb.GetComponent<Button>().onClick.AddListener(() => SelectRightTab(tabIdx));
             }
 
-            // Close X Button
+            // Sleek Ruby-Gold Close Button (unified GlossySprite)
             var closeGo = new GameObject("BtnClose", typeof(RectTransform), typeof(Image), typeof(Button));
             closeGo.transform.SetParent(topBar.transform, false);
-            SetAnchor(closeGo.GetComponent<RectTransform>(), new Vector2(0.946f, 0.10f), new Vector2(0.992f, 0.90f));
+            SetAnchor(closeGo.GetComponent<RectTransform>(), new Vector2(0.946f, 0.13f), new Vector2(0.992f, 0.87f));
             var cImg = closeGo.GetComponent<Image>();
-            if (closeSprite != null) { cImg.sprite = closeSprite; cImg.color = Color.white; cImg.preserveAspect = true; }
-            else
-            {
-                cImg.sprite = MubiTheme.RoundedSprite; cImg.type = Image.Type.Sliced;
-                cImg.color = new Color(0.84f, 0.18f, 0.24f, 1f);
-                Label(closeGo.transform, "✕", 20, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-            }
+            cImg.sprite = MubiTheme.GlossySprite; cImg.type = Image.Type.Sliced;
+            cImg.color = MubiTheme.BtnCrimson;
+            Label(closeGo.transform, "✕", 16, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
             closeGo.GetComponent<Button>().onClick.AddListener(Close);
 
-            // ==================== LEFT COLUMN: TIER FILTER + SCROLLABLE 106-POKÉMON ROSTER ====================
+            // ==================== LEFT COLUMN: SPACIOUS 2-COLUMN GALLERY (ZERO CRAMPING!) ====================
             var filterRow = new GameObject("TierFilterBar", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             filterRow.transform.SetParent(win.transform, false);
-            SetAnchor(filterRow.GetComponent<RectTransform>(), new Vector2(0.008f, 0.858f), new Vector2(0.252f, 0.904f));
+            SetAnchor(filterRow.GetComponent<RectTransform>(), new Vector2(0.010f, 0.852f), new Vector2(0.266f, 0.896f));
             var fhlg = filterRow.GetComponent<HorizontalLayoutGroup>();
             fhlg.spacing = 3f; fhlg.childControlWidth = true; fhlg.childControlHeight = true;
             fhlg.childForceExpandWidth = true; fhlg.childForceExpandHeight = true;
@@ -421,16 +452,17 @@ namespace MubiPokemonUI
                 var fb = new GameObject("Flt_" + f, typeof(RectTransform), typeof(Image), typeof(Button));
                 fb.transform.SetParent(filterRow.transform, false);
                 var fImg = fb.GetComponent<Image>();
-                fImg.sprite = MubiTheme.RoundedSprite; fImg.type = Image.Type.Sliced;
-                fImg.color = f == 0 ? new Color(0.96f, 0.62f, 0.12f, 1f) : new Color(0.09f, 0.22f, 0.42f, 0.96f);
+                fImg.sprite = MubiTheme.GlossySprite; fImg.type = Image.Type.Sliced;
+                fImg.color = f == _activeTierFilter ? MubiTheme.BtnGold : MubiTheme.BtnSlate;
                 _filterBtnBgs[f] = fImg;
-                Label(fb.transform, TierFilterLabels[f], 9, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                Label(fb.transform, TierFilterLabels[f], 8, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
                 fb.GetComponent<Button>().onClick.AddListener(() => { MubiMusicManager.Instance?.PlaySFX("sfx_click"); ApplyTierFilter(fIdx); });
             }
 
-            var leftPanel = Box(win.transform, new Vector2(0.008f, 0.015f), new Vector2(0.252f, 0.852f), new Color(0.02f, 0.07f, 0.17f, 0.98f));
+            var leftPanel = Box(win.transform, new Vector2(0.010f, 0.016f), new Vector2(0.266f, 0.844f), MubiTheme.PanelBg);
+            leftPanel.AddComponent<Outline>().effectColor = MubiTheme.SapphireBorder;
             var scroll = leftPanel.AddComponent<ScrollRect>();
-            scroll.horizontal = false; scroll.vertical = true; scroll.scrollSensitivity = 38f;
+            scroll.horizontal = false; scroll.vertical = true; scroll.scrollSensitivity = 40f;
 
             var vp = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(Mask));
             vp.transform.SetParent(leftPanel.transform, false);
@@ -445,19 +477,20 @@ namespace MubiPokemonUI
             crt.anchorMin = new Vector2(0f, 1f); crt.anchorMax = new Vector2(1f, 1f); crt.pivot = new Vector2(0.5f, 1f);
             crt.offsetMin = Vector2.zero; crt.offsetMax = Vector2.zero;
             var grid = content.GetComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(91f, 98f);
-            grid.spacing = new Vector2(5f, 6f);
-            grid.padding = new RectOffset(6, 6, 6, 14);
+            grid.cellSize = new Vector2(138f, 114f);
+            grid.spacing = new Vector2(7f, 7f);
+            grid.padding = new RectOffset(8, 8, 8, 14);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            grid.constraintCount = 3;
+            grid.constraintCount = 2;
             content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             scroll.content = crt;
 
             _cardObjects.Clear();
             _cardBgs.Clear();
+            _cardHeads.Clear();
+            _cardLockBadges.Clear();
             _cardSelectGlows.Clear();
             _cardSubTexts.Clear();
-            var frameCache = new Dictionary<string, Sprite>();
             for (int i = 0; i < Roster.Length; i++)
             {
                 int idx = i;
@@ -467,72 +500,66 @@ namespace MubiPokemonUI
                 var cbg = card.GetComponent<Image>();
                 cbg.sprite = MubiTheme.RoundedSprite;
                 cbg.type = Image.Type.Sliced;
-                cbg.color = new Color(0.05f, 0.13f, 0.27f, 0.96f);
+                cbg.color = MubiTheme.CardBg;
                 _cardObjects.Add(card);
                 _cardBgs.Add(cbg);
 
-                // Ornate Pokedex rarity frame around portrait
-                string fRes = GetTierFrameRes(p.tierLabel);
-                if (!frameCache.TryGetValue(fRes, out var fSp))
-                {
-                    fSp = LoadPdxSprite(fRes);
-                    frameCache[fRes] = fSp;
-                }
-                if (fSp != null)
-                {
-                    var frm = new GameObject("RarityFrame", typeof(RectTransform), typeof(Image));
-                    frm.transform.SetParent(card.transform, false);
-                    var fi = frm.GetComponent<Image>();
-                    fi.sprite = fSp; fi.color = Color.white; fi.raycastTarget = false;
-                    SetAnchor(fi.rectTransform, new Vector2(0.06f, 0.27f), new Vector2(0.94f, 0.97f));
-                }
-                else
-                {
-                    var bar = Box(card.transform, new Vector2(0.06f, 0.94f), new Vector2(0.94f, 1f), p.tierColor);
-                    bar.GetComponent<Image>().raycastTarget = false;
-                }
+                // Clean sleek top tier accent bar
+                var topLine = Box(card.transform, new Vector2(0.08f, 0.94f), new Vector2(0.92f, 0.99f), p.tierColor);
+                topLine.GetComponent<Image>().raycastTarget = false;
 
-                // Crisp 160x160 Pokémon portrait inside frame
+                // Large crisp 160x160 Pokémon portrait with generous breathing room
                 var ico = new GameObject("Head", typeof(RectTransform), typeof(RawImage));
                 ico.transform.SetParent(card.transform, false);
                 var ri = ico.GetComponent<RawImage>();
                 ri.texture = LoadPetPortrait(p);
                 ri.raycastTarget = false;
-                SetAnchor(ri.rectTransform, new Vector2(0.14f, 0.31f), new Vector2(0.86f, 0.91f));
+                SetAnchor(ri.rectTransform, new Vector2(0.20f, 0.29f), new Vector2(0.80f, 0.91f));
+                _cardHeads.Add(ri);
 
-                // Selection highlight glow overlay
+                // Clean Lock Pill for Unowned Gacha Pokémon
+                var lockGo = Box(card.transform, new Vector2(0.70f, 0.72f), new Vector2(0.95f, 0.94f), new Color(0.04f, 0.08f, 0.16f, 0.92f));
+                lockGo.GetComponent<Image>().raycastTarget = false;
+                Label(lockGo.transform, "🔒", 11, FontStyle.Bold, MubiTheme.Gold, TextAnchor.MiddleCenter);
+                _cardLockBadges.Add(lockGo);
+
+                // Ornate Gold Selection Frame when active
                 var selGo = new GameObject("SelectGlow", typeof(RectTransform), typeof(Image));
                 selGo.transform.SetParent(card.transform, false);
                 var selImg = selGo.GetComponent<Image>();
                 selImg.raycastTarget = false;
-                if (selectGlowSprite != null) { selImg.sprite = selectGlowSprite; selImg.color = Color.white; }
-                else { selImg.sprite = MubiTheme.RoundedSprite; selImg.type = Image.Type.Sliced; selImg.color = new Color(1f, 0.85f, 0.20f, 0.28f); }
+                if (goldFrameSp != null) { selImg.sprite = goldFrameSp; selImg.color = Color.white; }
+                else { selImg.sprite = MubiTheme.RoundedSprite; selImg.type = Image.Type.Sliced; selImg.color = new Color(1f, 0.85f, 0.20f, 0.30f); }
                 Stretch(selImg.rectTransform);
                 selImg.enabled = false;
                 _cardSelectGlows.Add(selImg);
 
-                var nm = Label(card.transform, p.name, 9, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-                SetAnchor(nm.rectTransform, new Vector2(0.03f, 0.11f), new Vector2(0.97f, 0.28f));
+                var nm = Label(card.transform, p.name, 10, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                SetAnchor(nm.rectTransform, new Vector2(0.04f, 0.12f), new Vector2(0.96f, 0.29f));
 
-                var sub = Label(card.transform, "Lv." + PokePetProgressStore.GetLevel(p.slug), 8, FontStyle.Bold, p.tierColor, TextAnchor.MiddleCenter);
-                SetAnchor(sub.rectTransform, new Vector2(0.03f, 0.01f), new Vector2(0.97f, 0.13f));
+                var sub = Label(card.transform, "🔒 Chưa có", 9, FontStyle.Bold, MubiTheme.TextSub, TextAnchor.MiddleCenter);
+                SetAnchor(sub.rectTransform, new Vector2(0.04f, 0.01f), new Vector2(0.96f, 0.14f));
                 _cardSubTexts.Add(sub);
 
                 card.GetComponent<Button>().onClick.AddListener(() => { MubiMusicManager.Instance?.PlaySFX("sfx_click"); SelectPet(idx); });
             }
 
-            // ==================== CENTER COLUMN: AAA HOLOGRAM 3D STAGE + TEAM & COMPANION BAR ====================
-            var centerPanel = Box(win.transform, new Vector2(0.258f, 0.015f), new Vector2(0.622f, 0.904f), new Color(0.02f, 0.05f, 0.13f, 1f));
+            // ==================== CENTER COLUMN: CLEAN 768x768 COSMIC HOLOGRAM STAGE ====================
+            var centerPanel = Box(win.transform, new Vector2(0.273f, 0.016f), new Vector2(0.642f, 0.896f), MubiTheme.PanelBg);
+            centerPanel.AddComponent<Outline>().effectColor = MubiTheme.SapphireBorder;
 
-            var stageFrame = Box(centerPanel.transform, new Vector2(0.01f, 0.24f), new Vector2(0.99f, 0.99f), new Color(0.02f, 0.06f, 0.16f, 1f));
+            var stageFrame = Box(centerPanel.transform, new Vector2(0.014f, 0.238f), new Vector2(0.986f, 0.986f), new Color(0.02f, 0.05f, 0.12f, 1f));
+            var stageOl = stageFrame.AddComponent<Outline>();
+            stageOl.effectColor = MubiTheme.GoldBorder;
+            stageOl.effectDistance = new Vector2(1.2f, -1.2f);
 
-            // AAA Hologram Pedestal Artwork behind transparent Layer-30 3D Stage!
+            // Studio-Rendered 768x768 Cosmic Hologram Pedestal (ZERO fake icons or third-party clutter!)
             var bgGo = new GameObject("HologramStageBG", typeof(RectTransform), typeof(RawImage));
             bgGo.transform.SetParent(stageFrame.transform, false);
             _stageBackdrop = bgGo.GetComponent<RawImage>();
-            _stageBackdrop.texture = Resources.Load<Texture2D>(TabBackdropRes[0]);
-            _stageBackdrop.uvRect = new Rect(0.05f, 0.05f, 0.50f, 0.90f);
-            _stageBackdrop.color = _stageBackdrop.texture != null ? new Color(0.92f, 0.96f, 1f, 1f) : new Color(0.04f, 0.12f, 0.26f, 1f);
+            _stageBackdrop.texture = MubiTheme.GetCleanHologramStage(MubiTheme.Gold);
+            _stageBackdrop.uvRect = new Rect(0f, 0f, 1f, 1f);
+            _stageBackdrop.color = Color.white;
             _stageBackdrop.raycastTarget = false;
             Stretch(_stageBackdrop.rectTransform);
 
@@ -545,27 +572,27 @@ namespace MubiPokemonUI
             var dragger = stageGo.AddComponent<StageDragRotator>();
             dragger.onDragX = dx => { if (_stage3D != null) _stage3D.RotateTurntable(-dx * 0.55f); };
 
-            var stageHdr = Box(stageFrame.transform, new Vector2(0f, 0.875f), new Vector2(1f, 1f), new Color(0.02f, 0.09f, 0.22f, 0.86f));
+            var stageHdr = Box(stageFrame.transform, new Vector2(0.04f, 0.885f), new Vector2(0.96f, 0.980f), new Color(0.03f, 0.08f, 0.18f, 0.82f));
             stageHdr.GetComponent<Image>().raycastTarget = false;
-            _stageHeaderText = Label(stageHdr.transform, "ARCEUS SÁNG THẾ", 13, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            _stageHeaderText = Label(stageHdr.transform, "EEVEE TIẾN HOÁ", 12, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
 
-            // Status toast strip inside center column
-            var stBar = Box(centerPanel.transform, new Vector2(0.01f, 0.175f), new Vector2(0.99f, 0.232f), new Color(0.04f, 0.14f, 0.28f, 0.95f));
-            _statusBannerText = Label(stBar.transform, "Kéo xoay 3D • Chọn tab bên phải để nâng cấp toàn diện!", 11, FontStyle.Bold, new Color(1f, 0.92f, 0.45f), TextAnchor.MiddleCenter);
+            // Slim 1-line status strip
+            var stBar = Box(centerPanel.transform, new Vector2(0.014f, 0.174f), new Vector2(0.986f, 0.228f), MubiTheme.CardBg);
+            _statusBannerText = Label(stBar.transform, "Kéo xoay 3D • Quay Trứng / Săn Boss để mở khóa 106 loài 3D!", 10, FontStyle.Bold, MubiTheme.Gold, TextAnchor.MiddleCenter);
 
-            // Action row: [Bỏ vào Ô Đội] [Dắt Theo Phụ] [Vào 3v3]
+            // Clean Action Row
             var actRow = new GameObject("CenterActions", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             actRow.transform.SetParent(centerPanel.transform, false);
-            SetAnchor(actRow.GetComponent<RectTransform>(), new Vector2(0.01f, 0.10f), new Vector2(0.99f, 0.168f));
+            SetAnchor(actRow.GetComponent<RectTransform>(), new Vector2(0.014f, 0.100f), new Vector2(0.986f, 0.166f));
             var ahlg = actRow.GetComponent<HorizontalLayoutGroup>();
             ahlg.spacing = 6f; ahlg.childControlWidth = true; ahlg.childControlHeight = true;
             ahlg.childForceExpandWidth = true; ahlg.childForceExpandHeight = true;
 
-            MakeBtn(actRow.transform, "BỎ VÀO Ô ĐỘI", new Color(0.14f, 0.58f, 0.34f), 11, OnSlotPetIntoTeam);
-            var compBtn = MakeBtn(actRow.transform, "DẮT THEO PHỤ", new Color(0.14f, 0.48f, 0.86f), 11, OnToggleCompanionFollow);
+            MakeBtn(actRow.transform, "BỎ VÀO Ô ĐỘI", MubiTheme.BtnEmerald, 11, OnSlotPetIntoTeam);
+            var compBtn = MakeBtn(actRow.transform, "DẮT THEO 3D", MubiTheme.BtnSapphire, 11, OnToggleCompanionFollow);
             _companionBtnBg = compBtn.GetComponent<Image>();
             _companionBtnText = compBtn.GetComponentInChildren<Text>();
-            MakeBtn(actRow.transform, "ĐẤU 3v3 NGAY", new Color(0.86f, 0.24f, 0.36f), 11, () =>
+            MakeBtn(actRow.transform, "ĐẤU 3v3 NGAY", MubiTheme.BtnCrimson, 11, () =>
             {
                 Close();
                 var arena = PokeArena25DController.Instance ?? FindObjectOfType<PokeArena25DController>();
@@ -578,10 +605,10 @@ namespace MubiPokemonUI
                 arena.OpenArena();
             });
 
-            // Bottom 3 Active Team Slots
+            // Clean Bottom 3 Active Team Slots
             var teamBar = new GameObject("TeamBar3", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             teamBar.transform.SetParent(centerPanel.transform, false);
-            SetAnchor(teamBar.GetComponent<RectTransform>(), new Vector2(0.01f, 0.01f), new Vector2(0.99f, 0.092f));
+            SetAnchor(teamBar.GetComponent<RectTransform>(), new Vector2(0.014f, 0.014f), new Vector2(0.986f, 0.092f));
             var tmh = teamBar.GetComponent<HorizontalLayoutGroup>();
             tmh.spacing = 5f; tmh.childControlWidth = true; tmh.childControlHeight = true;
             tmh.childForceExpandWidth = true; tmh.childForceExpandHeight = true;
@@ -592,9 +619,9 @@ namespace MubiPokemonUI
                 var sl = new GameObject("Slot_" + s, typeof(RectTransform), typeof(Image), typeof(Button));
                 sl.transform.SetParent(teamBar.transform, false);
                 _teamSlotBgs[s] = sl.GetComponent<Image>();
-                _teamSlotBgs[s].sprite = MubiTheme.RoundedSprite;
+                _teamSlotBgs[s].sprite = MubiTheme.GlossySprite;
                 _teamSlotBgs[s].type = Image.Type.Sliced;
-                _teamSlotBgs[s].color = new Color(0.08f, 0.18f, 0.34f, 1f);
+                _teamSlotBgs[s].color = MubiTheme.BtnSlate;
 
                 var sIco = new GameObject("Ico", typeof(RectTransform), typeof(RawImage));
                 sIco.transform.SetParent(sl.transform, false);
@@ -611,12 +638,13 @@ namespace MubiPokemonUI
                     RefreshTeamSlotBar();
                     int rIdx = PokePetProgressStore.GetTeamSlotRosterIndex(slotIdx, Roster.Length);
                     SelectPet(rIdx);
-                    SetStatus($"Đang chọn Ô ĐỘI {slotIdx + 1} — Chọn Pet bất kỳ bên trái rồi bấm BỎ VÀO Ô ĐỘI!");
+                    SetStatus($"Đang chọn Ô ĐỘI {slotIdx + 1} — Chọn Pet ĐÃ SỞ HỮU bên trái rồi bấm BỎ VÀO Ô ĐỘI!");
                 });
             }
 
-            // ==================== RIGHT COLUMN: 7-TAB UPGRADE CONTENT HOST ====================
-            var rightPanel = Box(win.transform, new Vector2(0.628f, 0.015f), new Vector2(0.992f, 0.904f), new Color(0.03f, 0.10f, 0.22f, 0.98f));
+            // ==================== RIGHT COLUMN: AIRY 7-TAB INSPECTOR ====================
+            var rightPanel = Box(win.transform, new Vector2(0.649f, 0.016f), new Vector2(0.990f, 0.896f), MubiTheme.PanelBg);
+            rightPanel.AddComponent<Outline>().effectColor = MubiTheme.SapphireBorder;
             _tabContentHost = rightPanel.transform;
 
             _root.SetActive(false);
@@ -626,6 +654,7 @@ namespace MubiPokemonUI
         {
             _selectedIdx = Mathf.Clamp(idx, 0, Roster.Length - 1);
             var p = Roster[_selectedIdx];
+            bool owned = PokePetProgressStore.IsOwned(p.slug);
             int lv = PokePetProgressStore.GetLevel(p.slug);
             int st = PokePetProgressStore.GetStars(p.slug);
             int fm = PokePetProgressStore.GetForm(p.slug);
@@ -633,24 +662,33 @@ namespace MubiPokemonUI
             for (int i = 0; i < _cardBgs.Count; i++)
             {
                 bool sel = (i == _selectedIdx);
-                _cardBgs[i].color = sel ? new Color(0.14f, 0.36f, 0.66f, 1f) : new Color(0.05f, 0.13f, 0.27f, 0.96f);
+                _cardBgs[i].color = sel ? MubiTheme.CardHighlight : MubiTheme.CardBg;
                 if (i < _cardSelectGlows.Count && _cardSelectGlows[i] != null)
                     _cardSelectGlows[i].enabled = sel;
             }
 
+            if (_stageBackdrop != null)
+                _stageBackdrop.texture = MubiTheme.GetCleanHologramStage(p.tierColor);
+
             if (_stageHeaderText != null)
             {
                 string elemTxt = string.IsNullOrEmpty(p.elem2) ? p.elem1 : (p.elem1 + " / " + p.elem2);
-                _stageHeaderText.text = $"{p.name.ToUpper()}  •  <color=#FFD700>Lv.{lv}</color>  •  <color=#FF88EE>{st}★</color>  •  <color=#44EEFF>{PokePetProgressStore.GetFormLabel(fm)}</color> ({elemTxt})";
+                _stageHeaderText.text = owned
+                    ? $"{p.name.ToUpper()}  •  <color=#FFD700>Lv.{lv}</color>  •  <color=#FF88EE>{st}★</color>  •  <color=#44EEFF>{PokePetProgressStore.GetFormLabel(fm)}</color> ({elemTxt})"
+                    : $"🔒 {p.name.ToUpper()}  •  <color=#FFD700>{p.tierLabel}</color>  •  <color=#FF8888>CHƯA SỞ HỮU</color> ({elemTxt})";
             }
 
-            // Load real 3D model for current Evolution Form
+            SetStatus(owned
+                ? $"Kéo xoay 3D {p.name} • Chọn 1 trong 7 Tab bên phải để nâng cấp toàn diện!"
+                : $"🔒 Chưa sở hữu {p.name}! Bấm 🥚 QUAY PET hoặc Săn Boss để mở khóa!");
+
             if (_stage3D != null)
             {
-                string modelKey = GetModelKeyForForm(p, fm);
-                string rarityTag = PokePetProgressStore.GetFormRarityTag(fm);
+                int showForm = owned ? fm : 0;
+                string modelKey = GetModelKeyForForm(p, showForm);
+                string rarityTag = PokePetProgressStore.GetFormRarityTag(showForm);
                 string[] elems = string.IsNullOrEmpty(p.elem2) ? new[] { p.elem1 } : new[] { p.elem1, p.elem2 };
-                _stage3D.ShowPokemonModel(modelKey, rarityTag, elems, fm == 2 ? "synergy" : (fm == 1 ? "overlord" : ""));
+                _stage3D.ShowPokemonModel(modelKey, rarityTag, elems, showForm == 2 ? "synergy" : (showForm == 1 ? "overlord" : ""));
                 if (_stage3DView != null) _stage3DView.texture = _stage3D.StageRenderTexture;
             }
 
@@ -665,28 +703,21 @@ namespace MubiPokemonUI
             {
                 if (_tabBtnBgs[i] == null) continue;
                 bool active = (i == _activeRightTab);
-                if (_tabSpriteGold != null && _tabSpriteBlue != null)
-                {
-                    _tabBtnBgs[i].sprite = active ? _tabSpriteGold : _tabSpriteBlue;
-                    _tabBtnBgs[i].color = Color.white;
-                }
-                else
-                {
-                    _tabBtnBgs[i].color = active
-                        ? new Color(0.95f, 0.56f, 0.10f, 1f)
-                        : new Color(0.08f, 0.24f, 0.48f, 1f);
-                }
-            }
-
-            if (_stageBackdrop != null && _activeRightTab < TabBackdropRes.Length)
-            {
-                var bgTex = Resources.Load<Texture2D>(TabBackdropRes[_activeRightTab]) ?? Resources.Load<Texture2D>(TabBackdropRes[0]);
-                if (bgTex != null) _stageBackdrop.texture = bgTex;
+                _tabBtnBgs[i].color = active ? MubiTheme.BtnGold : MubiTheme.BtnSlate;
+                var lbl = _tabBtnBgs[i].GetComponentInChildren<Text>();
+                if (lbl != null) lbl.color = active ? new Color(0.08f, 0.05f, 0.01f, 1f) : new Color(0.86f, 0.92f, 1f, 1f);
             }
 
             if (_tabContentHost == null) return;
             for (int c = _tabContentHost.childCount - 1; c >= 0; c--)
                 Destroy(_tabContentHost.GetChild(c).gameObject);
+
+            var selPet = Roster[_selectedIdx];
+            if (!PokePetProgressStore.IsOwned(selPet.slug))
+            {
+                BuildLockedPokemonPreviewTab(selPet);
+                return;
+            }
 
             switch (_activeRightTab)
             {
@@ -698,6 +729,41 @@ namespace MubiPokemonUI
                 case 5: BuildTabEvolutionStrict(); break;
                 case 6: BuildTabGeneAwakening(); break;
             }
+        }
+
+        private void BuildLockedPokemonPreviewTab(PetDef p)
+        {
+            AddTabHeader($"POKÉDEX XEM TRƯỚC — {p.tierLabel}", "Trạng thái: 🔒 CHƯA SỞ HỮU (Cần Quay Trứng / Săn Boss)");
+
+            var lockBanner = Box(_tabContentHost, new Vector2(0.03f, 0.72f), new Vector2(0.97f, 0.88f), new Color(0.14f, 0.10f, 0.05f, 0.96f));
+            var ol = lockBanner.AddComponent<Outline>();
+            ol.effectColor = MubiTheme.GoldBorder; ol.effectDistance = new Vector2(1.5f, -1.5f);
+            Label(lockBanner.transform,
+                $"<size=14><color=#FFD700>🔒 CHƯA SỞ HỮU {p.name.ToUpper()}</color></size>\n" +
+                $"<color=#DDEEFF>Quay Trứng bằng Thỏi Vàng (457) hoặc Kim Cương, Săn Boss rơi Đệ Tử, hoặc nhận Giftcode / Tích Nạp để mở khóa & nâng cấp!</color>",
+                11, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+
+            // Base stats preview so players see why this Pokémon is worth pulling
+            AddStatBar("HP GỐC", p.hp, 3000f, MubiTheme.Emerald, 0.60f);
+            AddStatBar("ATK GỐC", p.atk, 3000f, MubiTheme.Crimson, 0.49f);
+            AddStatBar("DEF GỐC", p.def, 3000f, MubiTheme.Cyan, 0.38f);
+            AddStatBar("SPD GỐC", p.spd, 3000f, MubiTheme.Gold, 0.27f);
+
+            // Skill 3D Preview + Instant Go-To-Gacha CTA
+            MakeAnchoredBtn(_tabContentHost, "THỬ HIỆU ỨNG KỸ NĂNG 3D", MubiTheme.BtnPurple,
+                new Vector2(0.03f, 0.145f), new Vector2(0.97f, 0.245f), 12, () =>
+                {
+                    TriggerPreviewSkillVfx(3);
+                    var kit = PokeMonPetSkillsDB.Get(PokePetProgressStore.ResolveSkillKey(p.slug));
+                    SetStatus($"Xem trước Tuyệt Chiêu 3D của {p.name}: {kit.skills[3].name}!");
+                });
+
+            MakeAnchoredBtn(_tabContentHost, "🥚 ĐI QUAY TRỨNG MỞ KHÓA NGAY →", MubiTheme.BtnGold,
+                new Vector2(0.03f, 0.025f), new Vector2(0.97f, 0.130f), 13, () =>
+                {
+                    Close();
+                    PokeMonPetChestUI.Open();
+                });
         }
 
         // ==================== TAB 0: THUỘC TÍNH ====================
@@ -1075,6 +1141,12 @@ namespace MubiPokemonUI
         private void OnSlotPetIntoTeam()
         {
             var p = Roster[_selectedIdx];
+            if (!PokePetProgressStore.IsOwned(p.slug))
+            {
+                MubiMusicManager.Instance?.PlaySFX("sfx_click");
+                SetStatus($"🔒 Chưa sở hữu {p.name}! Hãy vào Quay Trứng (Gacha) hoặc Săn Boss để mở khóa trước!");
+                return;
+            }
             PokePetProgressStore.SetTeamSlotRosterIndex(_activeTeamSlot, _selectedIdx);
             MubiMusicManager.Instance?.PlaySFX("sfx_claim");
             RefreshTeamSlotBar();
@@ -1084,17 +1156,23 @@ namespace MubiPokemonUI
         private void OnToggleCompanionFollow()
         {
             var p = Roster[_selectedIdx];
+            if (!PokePetProgressStore.IsOwned(p.slug))
+            {
+                MubiMusicManager.Instance?.PlaySFX("sfx_click");
+                SetStatus($"🔒 Chưa sở hữu {p.name}! Không thể dắt theo — hãy Quay Trứng mở khóa trước!");
+                return;
+            }
             bool isSame = (PokePetProgressStore.ActiveCompanionRosterIndex == _selectedIdx);
             if (isSame && PokePetProgressStore.IsCompanionFollowing)
             {
                 PokePetProgressStore.IsCompanionFollowing = false;
-                SetStatus($"Đã thu hồi {p.name} khỏi chế độ đi theo phụ.");
+                SetStatus($"Đã thu hồi {p.name} khỏi chế độ đi theo 3D.");
             }
             else
             {
                 PokePetProgressStore.ActiveCompanionRosterIndex = _selectedIdx;
                 PokePetProgressStore.IsCompanionFollowing = true;
-                SetStatus($"Đã cho {p.name} DẮT THEO PHỤ đi cùng nhân vật trên bản đồ!");
+                SetStatus($"Đã cho {p.name} DẮT THEO 3D đi cùng nhân vật trên bản đồ!");
             }
             MubiMusicManager.Instance?.PlaySFX("sfx_claim");
             RefreshCompanionButton();
@@ -1103,9 +1181,16 @@ namespace MubiPokemonUI
         private void RefreshCompanionButton()
         {
             if (_companionBtnBg == null || _companionBtnText == null) return;
+            var p = Roster[_selectedIdx];
+            if (!PokePetProgressStore.IsOwned(p.slug))
+            {
+                _companionBtnBg.color = MubiTheme.BtnSlate;
+                _companionBtnText.text = "🔒 CHƯA SỞ HỮU";
+                return;
+            }
             bool activeThis = PokePetProgressStore.IsCompanionFollowing && PokePetProgressStore.ActiveCompanionRosterIndex == _selectedIdx;
-            _companionBtnBg.color = activeThis ? new Color(0.16f, 0.72f, 0.42f) : new Color(0.14f, 0.48f, 0.86f);
-            _companionBtnText.text = activeThis ? "ĐANG THEO PHỤ ✓" : "DẮT THEO PHỤ";
+            _companionBtnBg.color = activeThis ? MubiTheme.BtnEmerald : MubiTheme.BtnSapphire;
+            _companionBtnText.text = activeThis ? "ĐANG THEO 3D ✓" : "DẮT THEO 3D";
         }
 
         private void RefreshTeamSlotBar()
@@ -1118,9 +1203,7 @@ namespace MubiPokemonUI
                 if (_teamSlotTexts[s] != null)
                     _teamSlotTexts[s].text = $"Ô {s + 1}: {p.name}\n<color=#FFD700>Lv.{PokePetProgressStore.GetLevel(p.slug)} {PokePetProgressStore.GetStars(p.slug)}★</color>";
                 if (_teamSlotBgs[s] != null)
-                    _teamSlotBgs[s].color = (s == _activeTeamSlot)
-                        ? new Color(0.18f, 0.46f, 0.78f, 1f)
-                        : new Color(0.08f, 0.18f, 0.34f, 1f);
+                    _teamSlotBgs[s].color = (s == _activeTeamSlot) ? MubiTheme.BtnSapphire : MubiTheme.BtnSlate;
             }
         }
 
@@ -1128,7 +1211,7 @@ namespace MubiPokemonUI
         {
             for (int i = 0; i < Roster.Length && i < _cardSubTexts.Count; i++)
                 if (Roster[i].slug == slug)
-                    _cardSubTexts[i].text = "Lv." + PokePetProgressStore.GetLevel(slug);
+                    _cardSubTexts[i].text = PokePetProgressStore.IsOwned(slug) ? ("Lv." + PokePetProgressStore.GetLevel(slug)) : "🔒 Chưa có";
         }
 
         private void SetStatus(string msg)
@@ -1138,16 +1221,16 @@ namespace MubiPokemonUI
 
         private void AddTabHeader(string title, string rightRes)
         {
-            var hdr = Box(_tabContentHost, new Vector2(0.02f, 0.90f), new Vector2(0.98f, 0.985f), new Color(0.07f, 0.20f, 0.40f, 1f));
-            var t = Label(hdr.transform, title, 12, FontStyle.Bold, new Color(1f, 0.90f, 0.36f), TextAnchor.UpperLeft);
+            var hdr = Box(_tabContentHost, new Vector2(0.02f, 0.90f), new Vector2(0.98f, 0.985f), MubiTheme.HeaderBg);
+            var t = Label(hdr.transform, title, 12, FontStyle.Bold, MubiTheme.Gold, TextAnchor.UpperLeft);
             SetAnchor(t.rectTransform, new Vector2(0.03f, 0.48f), new Vector2(0.97f, 0.96f));
-            var r = Label(hdr.transform, rightRes, 10, FontStyle.Bold, new Color(0.65f, 0.94f, 1f), TextAnchor.LowerLeft);
+            var r = Label(hdr.transform, rightRes, 10, FontStyle.Bold, MubiTheme.Cyan, TextAnchor.LowerLeft);
             SetAnchor(r.rectTransform, new Vector2(0.03f, 0.04f), new Vector2(0.97f, 0.50f));
         }
 
         private void AddStatBar(string label, int val, float maxRef, Color col, float yBottom)
         {
-            var row = Box(_tabContentHost, new Vector2(0.03f, yBottom), new Vector2(0.97f, yBottom + 0.095f), new Color(0.05f, 0.14f, 0.28f, 0.92f));
+            var row = Box(_tabContentHost, new Vector2(0.03f, yBottom), new Vector2(0.97f, yBottom + 0.095f), MubiTheme.CardBg);
             var l = Label(row.transform, label, 10, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
             SetAnchor(l.rectTransform, new Vector2(0.03f, 0.48f), new Vector2(0.60f, 0.96f));
             var v = Label(row.transform, val.ToString("N0"), 11, FontStyle.Bold, col, TextAnchor.MiddleRight);
@@ -1162,7 +1245,10 @@ namespace MubiPokemonUI
         {
             var go = new GameObject("Btn", typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(parent, false);
-            go.GetComponent<Image>().color = bg;
+            var img = go.GetComponent<Image>();
+            img.sprite = MubiTheme.GlossySprite;
+            img.type = Image.Type.Sliced;
+            img.color = bg;
             Label(go.transform, label, sz, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
             go.GetComponent<Button>().onClick.AddListener(onClick);
             return go;
@@ -1179,7 +1265,10 @@ namespace MubiPokemonUI
         {
             var go = new GameObject("Box", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
-            go.GetComponent<Image>().color = bg;
+            var img = go.GetComponent<Image>();
+            img.sprite = MubiTheme.RoundedSprite;
+            img.type = Image.Type.Sliced;
+            img.color = bg;
             SetAnchor(go.GetComponent<RectTransform>(), aMin, aMax);
             return go;
         }

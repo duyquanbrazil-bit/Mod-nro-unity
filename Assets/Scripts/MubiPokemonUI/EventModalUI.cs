@@ -80,14 +80,14 @@ namespace MubiPokemonUI
             RectTransform shellRt = shell.GetComponent<RectTransform>();
             shellRt.anchorMin = new Vector2(0.5f, 0.5f);
             shellRt.anchorMax = new Vector2(0.5f, 0.5f);
-            shellRt.sizeDelta = new Vector2(1080f, 616f);
+            shellRt.sizeDelta = new Vector2(1090f, 616f);
 
-            Image mainFrame = MubiTheme.CreateBox(shell.transform, "MainFrame", new Color(0.05f, 0.11f, 0.22f, 0.98f), MubiTheme.Gold, 2f);
+            Image mainFrame = MubiTheme.CreateBox(shell.transform, "MainFrame", MubiTheme.ShellBg, MubiTheme.GoldBorder, 2f);
             RectTransform mainRt = mainFrame.rectTransform;
             mainRt.anchorMin = new Vector2(0f, 0f);
             mainRt.anchorMax = new Vector2(0f, 1f);
             mainRt.pivot = new Vector2(0f, 0.5f);
-            mainRt.sizeDelta = new Vector2(864f, 0f);
+            mainRt.sizeDelta = new Vector2(874f, 0f);
             mainRt.anchoredPosition = Vector2.zero;
 
             if (actWinTex != null)
@@ -96,12 +96,12 @@ namespace MubiPokemonUI
                 bgArt.transform.SetParent(mainFrame.transform, false);
                 var rArt = bgArt.GetComponent<RawImage>();
                 rArt.texture = actWinTex;
-                rArt.color = new Color(0.28f, 0.42f, 0.65f, 0.22f);
+                rArt.color = new Color(0.28f, 0.42f, 0.65f, 0.16f);
                 rArt.raycastTarget = false;
                 Stretch(rArt.rectTransform, 4f);
             }
 
-            Image headerBar = MubiTheme.CreateBox(mainFrame.transform, "HeaderBar", new Color(0.07f, 0.18f, 0.36f, 0.98f), new Color(0.32f, 0.78f, 1f, 0.45f), 1f);
+            Image headerBar = MubiTheme.CreateBox(mainFrame.transform, "HeaderBar", MubiTheme.HeaderBg, MubiTheme.SapphireBorder, 1f);
             RectTransform hdrRt = headerBar.rectTransform;
             hdrRt.anchorMin = new Vector2(0f, 1f);
             hdrRt.anchorMax = new Vector2(1f, 1f);
@@ -269,7 +269,7 @@ namespace MubiPokemonUI
             if (_feedbackBanner != null) _feedbackBanner.text = msg;
         }
 
-        // ==================== TAB 0: SỰ KIỆN NẠP ĐẦU, TÍCH NẠP & NẠP NGÀY (LIVE) ====================
+        // ==================== TAB 0: SỰ KIỆN NẠP ĐẦU, TÍCH NẠP & NẠP NGÀY (VISUAL BANNER + FRAMED REWARD ICONS) ====================
         private void BuildRechargeTopupTab()
         {
             var rec = PokeLiveConfigManager.Current?.recharge ?? new LiveRechargeCfg();
@@ -279,23 +279,23 @@ namespace MubiPokemonUI
 
             Transform list = CreateScrollStack(_contentHost, 10f);
 
-            // Promo & Account Top-Up Status Banner
-            AddInfoCard(list,
-                $"TÀI KHOẢN: {userDisplay}  •  TỔNG TÍCH NẠP: {top.totalVnd:N0}đ  •  NẠP HÔM NAY: {top.dailyVnd:N0}đ",
-                $"{rec.promoBanner}\n<color=#88EEFF>{rec.paymentInfo}</color>",
-                MubiTheme.Gold, 84f);
+            // Illustrated Gold-Framed Recharge Hero Banner with Rayquaza / Arceus visual showcase!
+            string heroSlug = (rec.firstRecharge != null && !string.IsNullOrEmpty(rec.firstRecharge.grantPetSlug)) ? rec.firstRecharge.grantPetSlug : "rayquaza_mega";
+            AddHeroBanner(list, "UI/mubi_banner_recharge", heroSlug,
+                $"KHUYẾN MÃI NẠP x{Mathf.Max(1, rec.promoMultiplier)}  •  {userDisplay.ToUpper()}",
+                $"{rec.promoBanner}\n<color=#FFE680>Tổng Tích Nạp: {top.totalVnd:N0}đ  •  Nạp Hôm Nay: {top.dailyVnd:N0}đ  •  Thỏi Vàng: {top.thoiVang:N0}</color>");
 
-            // 1. First Recharge VIP Card
+            // 1. First Recharge VIP Card (with Visual Reward Icons!)
             if (rec.firstRecharge != null && rec.firstRecharge.enabled)
             {
                 var fr = rec.firstRecharge;
                 string frKey = "FIRST_RECHARGE_" + userDisplay.ToLowerInvariant();
                 bool claimed = PokePetProgressStore.IsLiveRewardClaimed(frKey);
                 bool eligible = !claimed && top.totalVnd >= Mathf.Max(1, fr.minVnd);
-                AddClaimRow(list, fr.title, fr.desc,
-                    claimed ? "ĐÃ NHẬN ✓" : (eligible ? "NHẬN NẠP ĐẦU!" : $"Cần nạp {fr.minVnd:N0}đ"),
-                    claimed ? new Color(0.16f, 0.45f, 0.28f) : (eligible ? MubiTheme.Gold : new Color(0.24f, 0.30f, 0.40f)),
-                    new Color(1f, 0.42f, 0.16f), () =>
+                AddVisualRewardRow(list, fr.title, fr,
+                    claimed ? "ĐÃ NHẬN ✓" : (eligible ? "NHẬN NẠP ĐẦU!" : $"Nạp {fr.minVnd:N0}đ"),
+                    claimed ? MubiTheme.BtnSlate : (eligible ? MubiTheme.BtnGold : MubiTheme.BtnSlate),
+                    MubiTheme.Gold, () =>
                     {
                         if (claimed) { SetFeedback("Bạn đã nhận Quà Nạp Đầu rồi!"); return; }
                         if (top.totalVnd < fr.minVnd) { SetFeedback($"Chưa đủ điều kiện Nạp Đầu ({top.totalVnd:N0}/{fr.minVnd:N0}đ). Hãy liên hệ Admin cộng nạp!"); return; }
@@ -307,7 +307,7 @@ namespace MubiPokemonUI
                     });
             }
 
-            // 2. Cumulative Top-Up Milestones (Dynamic list from Admin Panel!)
+            // 2. Cumulative Top-Up Milestones
             if (rec.cumulativeMilestones != null)
             {
                 foreach (var m in rec.cumulativeMilestones)
@@ -317,11 +317,10 @@ namespace MubiPokemonUI
                     string key = "CUM_" + (m.id ?? m.reqVnd.ToString()) + "_" + userDisplay.ToLowerInvariant();
                     bool claimed = PokePetProgressStore.IsLiveRewardClaimed(key);
                     bool eligible = !claimed && top.totalVnd >= m.reqVnd;
-                    AddClaimRow(list,
-                        $"[TÍCH NẠP] {m.title} ({top.totalVnd:N0} / {m.reqVnd:N0}đ)",
-                        m.desc,
-                        claimed ? "ĐÃ NHẬN ✓" : (eligible ? "NHẬN QUÀ NGAY!" : "CHƯA ĐẠT MỐC"),
-                        claimed ? new Color(0.16f, 0.45f, 0.28f) : (eligible ? MubiTheme.Emerald : new Color(0.24f, 0.30f, 0.40f)),
+                    AddVisualRewardRow(list,
+                        $"[TÍCH NẠP] {m.title} ({top.totalVnd:N0} / {m.reqVnd:N0}đ)", m,
+                        claimed ? "ĐÃ NHẬN ✓" : (eligible ? "NHẬN QUÀ!" : "CHƯA ĐẠT"),
+                        claimed ? MubiTheme.BtnSlate : (eligible ? MubiTheme.BtnEmerald : MubiTheme.BtnSlate),
                         MubiTheme.Gold, () =>
                         {
                             if (claimed) { SetFeedback("Bạn đã nhận mốc tích nạp này rồi!"); return; }
@@ -335,7 +334,7 @@ namespace MubiPokemonUI
                 }
             }
 
-            // 3. Daily Top-Up Milestones (Resets automatically every UTC day!)
+            // 3. Daily Top-Up Milestones
             if (rec.dailyMilestones != null)
             {
                 string dayTag = DateTime.UtcNow.ToString("yyyyMMdd");
@@ -346,11 +345,10 @@ namespace MubiPokemonUI
                     string key = "DAY_" + dayTag + "_" + (m.id ?? m.reqVnd.ToString()) + "_" + userDisplay.ToLowerInvariant();
                     bool claimed = PokePetProgressStore.IsLiveRewardClaimed(key);
                     bool eligible = !claimed && top.dailyVnd >= m.reqVnd;
-                    AddClaimRow(list,
-                        $"[NẠP NGÀY] {m.title} ({top.dailyVnd:N0} / {m.reqVnd:N0}đ)",
-                        m.desc,
-                        claimed ? "ĐÃ NHẬN ✓" : (eligible ? "NHẬN QUÀ NGÀY!" : "CHƯA ĐẠT MỐC"),
-                        claimed ? new Color(0.16f, 0.45f, 0.28f) : (eligible ? MubiTheme.Cyan : new Color(0.24f, 0.30f, 0.40f)),
+                    AddVisualRewardRow(list,
+                        $"[NẠP NGÀY] {m.title} ({top.dailyVnd:N0} / {m.reqVnd:N0}đ)", m,
+                        claimed ? "ĐÃ NHẬN ✓" : (eligible ? "NHẬN NGAY!" : "CHƯA ĐẠT"),
+                        claimed ? MubiTheme.BtnSlate : (eligible ? MubiTheme.BtnSapphire : MubiTheme.BtnSlate),
                         MubiTheme.Cyan, () =>
                         {
                             if (claimed) { SetFeedback("Bạn đã nhận mốc nạp ngày này hôm nay rồi!"); return; }
@@ -372,17 +370,19 @@ namespace MubiPokemonUI
             _headerTitle.text = $"SỰ KIỆN HOT & GIFTCODE LIVE (Config v{cfg.configVersion})";
             Transform list = CreateScrollStack(_contentHost, 10f);
 
-            if (!string.IsNullOrEmpty(cfg.serverNotice))
-                AddInfoCard(list, "THÔNG BÁO TOÀN SERVER", cfg.serverNotice, MubiTheme.Gold, 72f);
+            AddHeroBanner(list, "UI/mubi_banner_event", "arceus_st",
+                "SỰ KIỆN ĐẶC BIỆT TOÀN SERVER — MUBI POKÉMON 3D",
+                string.IsNullOrEmpty(cfg.serverNotice) ? "Đổi Giftcode & nhận quà sự kiện trực tiếp từ Admin Panel!" : cfg.serverNotice);
 
-            // Live Giftcode Input Bar
-            Image gcBox = MubiTheme.CreateBox(list, "GiftcodeBox", new Color(0.08f, 0.20f, 0.38f, 0.98f));
-            gcBox.gameObject.AddComponent<LayoutElement>().preferredHeight = 76f;
-            Text gcTitle = MubiTheme.CreateLabel(gcBox.transform, "GCT", "NHẬP GIFTCODE LIVE (VD: MUBIPOKEMON, DYNAMAX2026 — TẠO MỚI TỪ ADMIN PANEL):", 12, MubiTheme.Gold, TextAnchor.UpperLeft, FontStyle.Bold);
+            // Live Giftcode Input Bar with Ornate Gold Rim
+            Image gcBox = MubiTheme.CreateBox(list, "GiftcodeBox", MubiTheme.CardBg, MubiTheme.GoldBorder, 1.4f);
+            var gcLe = gcBox.gameObject.AddComponent<LayoutElement>();
+            gcLe.preferredHeight = 76f; gcLe.minHeight = 76f;
+            Text gcTitle = MubiTheme.CreateLabel(gcBox.transform, "GCT", "🎁 NHẬP GIFTCODE LIVE (VD: MUBIPOKEMON, DYNAMAX2026):", 12, MubiTheme.Gold, TextAnchor.UpperLeft, FontStyle.Bold);
             gcTitle.rectTransform.anchorMin = new Vector2(0.02f, 0.56f); gcTitle.rectTransform.anchorMax = new Vector2(0.98f, 0.94f);
             gcTitle.rectTransform.offsetMin = Vector2.zero; gcTitle.rectTransform.offsetMax = Vector2.zero;
 
-            Image inpBg = MubiTheme.CreateBox(gcBox.transform, "GCInput", new Color(0.03f, 0.09f, 0.20f, 1f));
+            Image inpBg = MubiTheme.CreateBox(gcBox.transform, "GCInput", new Color(0.03f, 0.08f, 0.18f, 1f), MubiTheme.SapphireBorder, 1f);
             inpBg.rectTransform.anchorMin = new Vector2(0.02f, 0.10f); inpBg.rectTransform.anchorMax = new Vector2(0.70f, 0.54f);
             inpBg.rectTransform.offsetMin = Vector2.zero; inpBg.rectTransform.offsetMax = Vector2.zero;
             InputField codeInput = inpBg.gameObject.AddComponent<InputField>();
@@ -393,7 +393,7 @@ namespace MubiPokemonUI
             codeInput.textComponent = inpTxt;
             codeInput.placeholder = phTxt;
 
-            Button redeemBtn = MubiTheme.CreateButton(gcBox.transform, "RedeemBtn", "ĐỔI GIFTCODE", MubiTheme.Emerald, Color.white, 14, () =>
+            Button redeemBtn = MubiTheme.CreateButton(gcBox.transform, "RedeemBtn", "ĐỔI GIFTCODE", MubiTheme.BtnEmerald, Color.white, 13, () =>
             {
                 string code = codeInput.text;
                 SetFeedback("Đang kiểm tra Giftcode trên Server...");
@@ -407,7 +407,7 @@ namespace MubiPokemonUI
             rrt.anchorMin = new Vector2(0.72f, 0.10f); rrt.anchorMax = new Vector2(0.98f, 0.54f);
             rrt.offsetMin = Vector2.zero; rrt.offsetMax = Vector2.zero;
 
-            // Dynamic Custom Events added by Admin Panel (Zero APK Update!)
+            // Dynamic Custom Events with Ornate Framed Visual Reward Icons!
             if (cfg.customEvents != null && cfg.customEvents.Length > 0)
             {
                 foreach (var ev in cfg.customEvents)
@@ -416,10 +416,9 @@ namespace MubiPokemonUI
                     var captured = ev;
                     string key = "CEVT_" + (ev.id ?? ev.title);
                     bool claimed = PokePetProgressStore.IsLiveRewardClaimed(key);
-                    string desc = $"{ev.subtitle}\n<color=#FFD700>Vật phẩm sự kiện: {ev.itemName}</color> (+{ev.baChu} BC, +{ev.congHuong} CH, +{ev.dynamax} DMax, +{ev.exp} EXP)";
-                    AddClaimRow(list, ev.title, desc,
-                        claimed ? "ĐÃ NHẬN ✓" : "NHẬN QUÀ SỰ KIỆN",
-                        claimed ? new Color(0.16f, 0.45f, 0.28f) : MubiTheme.Purple, MubiTheme.Purple, () =>
+                    AddVisualRewardRow(list, ev.title, ev,
+                        claimed ? "ĐÃ NHẬN ✓" : "NHẬN QUÀ SK",
+                        claimed ? MubiTheme.BtnSlate : MubiTheme.BtnGold, MubiTheme.Purple, () =>
                         {
                             if (claimed) { SetFeedback("Bạn đã nhận quà sự kiện này rồi!"); return; }
                             string got = PokeLiveConfigManager.GrantRewardBundle(captured);
@@ -432,7 +431,7 @@ namespace MubiPokemonUI
             }
         }
 
-        // ==================== TAB 2: ĐIỂM DANH 7 NGÀY (LIVE CONFIG) ====================
+        // ==================== TAB 2: ĐIỂM DANH 7 NGÀY (ORNATE GOLD-FRAMED VISUAL CARDS) ====================
         private void BuildCheckinTab()
         {
             int claimedDays = PokePetProgressStore.CheckinDaysClaimed;
@@ -440,42 +439,52 @@ namespace MubiPokemonUI
             _headerTitle.text = $"ĐIỂM DANH CHUỖI 7 NGÀY ({claimedDays}/7 NGÀY)";
 
             var liveDays = PokeLiveConfigManager.Current?.checkinDays;
-            GridLayoutGroup grid = CreateGrid(_contentHost, 4, new Vector2(190f, 152f), new Vector2(10f, 10f), 68f);
+            var goldFrame = LoadUiSprite("UI/mubi_card_frame_gold");
+            GridLayoutGroup grid = CreateGrid(_contentHost, 4, new Vector2(194f, 156f), new Vector2(10f, 10f), 68f);
 
             for (int i = 0; i < 7; i++)
             {
                 bool done = i < claimedDays;
                 bool isNext = (i == claimedDays && !claimedToday);
                 Color acc = done ? MubiTheme.Emerald : (isNext ? MubiTheme.Gold : MubiTheme.Cyan);
-                Image card = MubiTheme.CreateBox(grid.transform, "Day_" + (i + 1), done ? new Color(0.06f, 0.22f, 0.16f, 0.96f) : MubiTheme.CardBg);
+                Image card = MubiTheme.CreateBox(grid.transform, "Day_" + (i + 1), done ? new Color(0.06f, 0.20f, 0.16f, 0.96f) : MubiTheme.CardBg, isNext ? MubiTheme.Gold : MubiTheme.SapphireBorder, isNext ? 2f : 1.2f);
+
+                if (goldFrame != null && (isNext || i == 6))
+                {
+                    var fg = new GameObject("GoldRim", typeof(RectTransform), typeof(Image));
+                    fg.transform.SetParent(card.transform, false);
+                    var fi = fg.GetComponent<Image>(); fi.sprite = goldFrame; fi.raycastTarget = false;
+                    Stretch(fi.rectTransform, 0f);
+                }
 
                 Image hdr = MubiTheme.CreateBox(card.transform, "Hdr", acc);
-                hdr.rectTransform.anchorMin = new Vector2(0f, 0.78f); hdr.rectTransform.anchorMax = Vector2.one;
+                hdr.rectTransform.anchorMin = new Vector2(0.03f, 0.78f); hdr.rectTransform.anchorMax = new Vector2(0.97f, 0.97f);
                 hdr.rectTransform.offsetMin = Vector2.zero; hdr.rectTransform.offsetMax = Vector2.zero;
                 string dayTxt = done ? $"NGÀY {i + 1} ✓" : (i == 6 ? "NGÀY 7 ★ VIP" : $"NGÀY {i + 1}");
                 Text ht = MubiTheme.CreateLabel(hdr.transform, "HT", dayTxt, 11, new Color(0.05f, 0.06f, 0.10f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold);
                 Stretch(ht.rectTransform, 0f);
 
+                var icoBox = MubiTheme.CreateBox(card.transform, "IcoBg", new Color(0.03f, 0.09f, 0.20f, 0.92f), acc, 1.2f);
+                icoBox.rectTransform.anchorMin = new Vector2(0.28f, 0.36f); icoBox.rectTransform.anchorMax = new Vector2(0.72f, 0.75f);
+                icoBox.rectTransform.offsetMin = Vector2.zero; icoBox.rectTransform.offsetMax = Vector2.zero;
                 var icoGo = new GameObject("Ico", typeof(RectTransform), typeof(RawImage));
-                icoGo.transform.SetParent(card.transform, false);
-                var irt = icoGo.GetComponent<RectTransform>();
-                irt.anchorMin = new Vector2(0.32f, 0.40f); irt.anchorMax = new Vector2(0.68f, 0.75f);
-                irt.offsetMin = Vector2.zero; irt.offsetMax = Vector2.zero;
+                icoGo.transform.SetParent(icoBox.transform, false);
+                Stretch(icoGo.GetComponent<RectTransform>(), 5f);
                 var ri = icoGo.GetComponent<RawImage>();
-                ri.texture = PokeUiIconHelper.GetIconTexture(i == 6 ? "Pokedex/BagIcons/item_30" : null, i == 6 ? "star" : "gift", acc);
+                ri.texture = PokeUiIconHelper.GetIconTexture(i == 6 ? "Pokedex/BagIcons/item_30" : (i % 2 == 0 ? "Pokedex/UI/pdx_badge_overlord" : "Pokedex/UI/pdx_badge_synergy"), i == 6 ? "star" : "gift", acc);
                 ri.raycastTarget = false;
 
                 string rewardLabel = (liveDays != null && i < liveDays.Length && !string.IsNullOrEmpty(liveDays[i].label))
                     ? liveDays[i].label
                     : $"+{50 + i * 20} Mảnh Tiến Hoá";
-                Text lbl = MubiTheme.CreateLabel(card.transform, "Lbl", rewardLabel, 11, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-                lbl.rectTransform.anchorMin = new Vector2(0.04f, 0.04f); lbl.rectTransform.anchorMax = new Vector2(0.96f, 0.39f);
+                Text lbl = MubiTheme.CreateLabel(card.transform, "Lbl", rewardLabel, 10, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                lbl.rectTransform.anchorMin = new Vector2(0.04f, 0.03f); lbl.rectTransform.anchorMax = new Vector2(0.96f, 0.35f);
                 lbl.rectTransform.offsetMin = Vector2.zero; lbl.rectTransform.offsetMax = Vector2.zero;
             }
 
             AddFooterButtons((claimedToday ? "HÔM NAY ĐÃ ĐIỂM DANH ✓" : "NHẬN QUÀ ĐIỂM DANH NGÀY " + (claimedDays + 1),
-                claimedToday ? new Color(0.24f, 0.34f, 0.42f) : MubiTheme.Gold,
-                claimedToday ? Color.white : new Color(0.06f, 0.06f, 0.10f), () =>
+                claimedToday ? MubiTheme.BtnSlate : MubiTheme.BtnGold,
+                claimedToday ? Color.white : new Color(0.06f, 0.05f, 0.02f), () =>
             {
                 if (PokePetProgressStore.LastCheckinDate == DateTime.Now.ToString("yyyyMMdd"))
                 {
@@ -498,12 +507,12 @@ namespace MubiPokemonUI
             }));
         }
 
-        // ==================== TAB 3: QUÀ ONLINE 6 MỐC (LIVE CONFIG) ====================
+        // ==================== TAB 3: QUÀ ONLINE 6 MỐC (VISUAL FRAMED CARDS) ====================
         private void BuildOnlineGiftsTab()
         {
             float minsOnline = Mathf.Max(1f, (Time.unscaledTime - _sessionStartTime) / 60f);
             _headerTitle.text = $"QUÀ ONLINE TÍCH LŨY (ĐÃ ONLINE: {minsOnline:0.#} PHÚT)";
-            GridLayoutGroup grid = CreateGrid(_contentHost, 3, new Vector2(256f, 148f), new Vector2(12f, 12f), 68f);
+            GridLayoutGroup grid = CreateGrid(_contentHost, 3, new Vector2(258f, 152f), new Vector2(12f, 12f), 68f);
 
             var liveOl = PokeLiveConfigManager.Current?.onlineMilestones;
             int count = (liveOl != null && liveOl.Length > 0) ? Mathf.Min(6, liveOl.Length) : 6;
@@ -517,12 +526,24 @@ namespace MubiPokemonUI
                 string lblTxt = entry != null && !string.IsNullOrEmpty(entry.label) ? entry.label : $"MỐC {reqMin} PHÚT\n+50 Mảnh Tiến Hoá";
                 bool claimed = PokePetProgressStore.IsOnlineMilestoneClaimed(i);
                 bool ready = !claimed && minsOnline >= reqMin;
+                Color acc = claimed ? MubiTheme.Emerald : (ready ? MubiTheme.Gold : MubiTheme.Cyan);
 
                 Image card = MubiTheme.CreateBox(grid.transform, "OL_" + i,
-                    claimed ? new Color(0.06f, 0.22f, 0.16f, 0.96f) : (ready ? new Color(0.14f, 0.34f, 0.18f, 0.98f) : MubiTheme.CardBg));
-                string tag = claimed ? "\n<color=#66FF88>✓ ĐÃ NHẬN</color>" : (ready ? "\n<color=#FFD700>[BẤM ĐỂ NHẬN NGAY!]</color>" : $"\n<color=#99BBDD>(Cần {reqMin} phút)</color>");
-                Text lbl = MubiTheme.CreateLabel(card.transform, "Lbl", lblTxt + tag, 13, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-                Stretch(lbl.rectTransform, 6f);
+                    claimed ? new Color(0.06f, 0.20f, 0.16f, 0.96f) : (ready ? new Color(0.16f, 0.24f, 0.12f, 0.98f) : MubiTheme.CardBg), acc, ready ? 2f : 1.2f);
+
+                // Framed Gift Icon on left
+                var icoBox = MubiTheme.CreateBox(card.transform, "OIco", new Color(0.03f, 0.09f, 0.20f, 0.92f), acc, 1.2f);
+                icoBox.rectTransform.anchorMin = new Vector2(0.05f, 0.20f); icoBox.rectTransform.anchorMax = new Vector2(0.32f, 0.80f);
+                icoBox.rectTransform.offsetMin = Vector2.zero; icoBox.rectTransform.offsetMax = Vector2.zero;
+                var ig = new GameObject("Img", typeof(RectTransform), typeof(RawImage));
+                ig.transform.SetParent(icoBox.transform, false);
+                Stretch(ig.GetComponent<RectTransform>(), 5f);
+                ig.GetComponent<RawImage>().texture = PokeUiIconHelper.GetIconTexture(i >= 4 ? "Pokedex/BagIcons/item_30" : null, i >= 4 ? "star" : "gift", acc);
+
+                string tag = claimed ? "\n<color=#66FF88>✓ ĐÃ NHẬN</color>" : (ready ? "\n<color=#FFD700>[BẤM NHẬN NGAY!]</color>" : $"\n<color=#99BBDD>(Cần {reqMin} phút)</color>");
+                Text lbl = MubiTheme.CreateLabel(card.transform, "Lbl", lblTxt + tag, 11, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
+                lbl.rectTransform.anchorMin = new Vector2(0.36f, 0.08f); lbl.rectTransform.anchorMax = new Vector2(0.96f, 0.92f);
+                lbl.rectTransform.offsetMin = Vector2.zero; lbl.rectTransform.offsetMax = Vector2.zero;
 
                 card.gameObject.AddComponent<Button>().onClick.AddListener(() =>
                 {
@@ -537,15 +558,15 @@ namespace MubiPokemonUI
                 });
             }
 
-            AddFooterButtons(("LÀM MỚI ĐỒNG HỒ ONLINE", MubiTheme.Cyan, new Color(0.05f, 0.08f, 0.14f), () => SelectTab(3)));
+            AddFooterButtons(("LÀM MỚI ĐỒNG HỒ ONLINE", MubiTheme.BtnSapphire, Color.white, () => SelectTab(3)));
         }
 
-        // ==================== TAB 4: NHIỆM VỤ NGÀY (LIVE CONFIG) ====================
+        // ==================== TAB 4: NHIỆM VỤ NGÀY (LIVE CONFIG + VISUAL REWARDS) ====================
         private void BuildDailyQuestTab()
         {
             _headerTitle.text = "NHIỆM VỤ HẰNG NGÀY (CẬP NHẬT LIVE)";
             var liveQ = PokeLiveConfigManager.Current?.dailyQuests;
-            VerticalLayoutGroup v = CreateStack(_contentHost, 12f, 68f);
+            VerticalLayoutGroup v = CreateStack(_contentHost, 10f, 68f);
 
             int cnt = (liveQ != null && liveQ.Length > 0) ? Mathf.Min(4, liveQ.Length) : 3;
             for (int i = 0; i < cnt; i++)
@@ -553,11 +574,25 @@ namespace MubiPokemonUI
                 bool done = PokePetProgressStore.IsDailyQuestClaimed(i);
                 var q = (liveQ != null && i < liveQ.Length) ? liveQ[i] : null;
                 string title = (q != null && !string.IsNullOrEmpty(q.title) ? q.title : $"NHIỆM VỤ {i + 1}") + (done ? " ✓ ĐÃ NHẬN" : "");
-                string desc = q != null && !string.IsNullOrEmpty(q.desc) ? q.desc : "Thưởng mảnh tiến hoá & Đá EXP";
-                AddInfoCard(v.transform, title, desc, done ? MubiTheme.Emerald : MubiTheme.Cyan, 88f);
+                if (q != null)
+                {
+                    AddVisualRewardRow(v.transform, title, q, done ? "ĐÃ NHẬN ✓" : "HOÀN THÀNH", done ? MubiTheme.BtnSlate : MubiTheme.BtnEmerald, done ? MubiTheme.Emerald : MubiTheme.Cyan, () =>
+                    {
+                        if (done) { SetFeedback("Nhiệm vụ này đã nhận hôm nay!"); return; }
+                        string got = PokeLiveConfigManager.GrantRewardBundle(q);
+                        PokePetProgressStore.MarkDailyQuestClaimed(i);
+                        MubiMusicManager.Instance?.PlaySFX("sfx_evolve");
+                        SetFeedback($"Nhận thưởng nhiệm vụ thành công! {got}");
+                        SelectTab(4);
+                    });
+                }
+                else
+                {
+                    AddInfoCard(v.transform, title, "Thưởng mảnh tiến hoá & Đá EXP", done ? MubiTheme.Emerald : MubiTheme.Cyan, 82f);
+                }
             }
 
-            AddFooterButtons(("NHẬN TẤT CẢ THƯỞNG NV NGÀY", MubiTheme.Gold, new Color(0.06f, 0.06f, 0.10f), () =>
+            AddFooterButtons(("NHẬN TẤT CẢ THƯỞNG NV NGÀY", MubiTheme.BtnGold, new Color(0.06f, 0.05f, 0.02f), () =>
             {
                 int claimed = 0;
                 for (int i = 0; i < cnt; i++)
@@ -583,26 +618,152 @@ namespace MubiPokemonUI
             _headerTitle.text = "TIẾN HOÁ PET 7-TAB & ĐỆ TỬ POKÉMON";
 
             VerticalLayoutGroup v = CreateStack(_contentHost, 10f, 68f);
-            AddInfoCard(v.transform, $"BẬC 1: BÁ CHỦ ({PokePetProgressStore.ShardsBaChu}/{PokePetProgressStore.ReqBaChuLive})  •  BẬC 2: CỘNG HƯỞNG ({PokePetProgressStore.ShardsCongHuong}/{PokePetProgressStore.ReqCongHuongLive})",
-                $"BẬC 3: CỰC ĐẠI DYNAMAX ({PokePetProgressStore.ShardsDynamax}/{PokePetProgressStore.ReqDynamaxLive} Mảnh) — Điều kiện đồng bộ Live từ Admin Panel!", MubiTheme.Gold, 88f);
-            AddInfoCard(v.transform, $"ĐỆ TỬ / PET THEO PHỤ: {comp.name} — {(on ? "ĐANG BẬT ✓" : "ĐANG TẮT")}",
-                "Đánh Boss nhận ngẫu nhiên Đệ Tử Pokémon, tự động thay model Đệ Tử trên bản đồ & hỗ trợ tấn công quái!", MubiTheme.Cyan, 88f);
+            AddHeroBanner(v.transform, "UI/mubi_banner_event", comp.slug,
+                $"ĐỒNG HÀNH 3D HIỆN TẠI: {comp.name.ToUpper()} — {(on ? "ĐANG ĐI THEO ✓" : "ĐANG TẮT")}",
+                $"Bá Chủ: {PokePetProgressStore.ShardsBaChu}/{PokePetProgressStore.ReqBaChuLive}  •  Cộng Hưởng: {PokePetProgressStore.ShardsCongHuong}/{PokePetProgressStore.ReqCongHuongLive}  •  Dynamax: {PokePetProgressStore.ShardsDynamax}/{PokePetProgressStore.ReqDynamaxLive}");
+
+            AddInfoCard(v.transform, "LỘ TRÌNH TIẾN HOÁ 3 BẬC CHUẨN (ĐỒNG BỘ LIVE TỪ ADMIN)",
+                "Thường → Bá Chủ (300 Mảnh BC) → Cộng Hưởng (300 Mảnh CH) → Cực Đại Dynamax (1000 Mảnh Dynamax).", MubiTheme.Gold, 78f);
 
             AddFooterButtons(
-                ("MỞ PET 7-TAB (TIẾN HOÁ)", MubiTheme.Purple, Color.white, () =>
+                ("MỞ PET 7-TAB (TIẾN HOÁ)", MubiTheme.BtnPurple, Color.white, () =>
                 {
                     Hide();
                     var petUi = DragonHeraPetUI.Instance ?? FindObjectOfType<DragonHeraPetUI>();
                     if (petUi == null) { var g = new GameObject("DragonHeraPetUI_Host"); DontDestroyOnLoad(g); petUi = g.AddComponent<DragonHeraPetUI>(); }
                     petUi.Open(null, 5);
                 }),
-                (on ? "TẮT THEO PHỤ" : "BẬT THEO PHỤ", on ? MubiTheme.Crimson : MubiTheme.Emerald, Color.white, () =>
+                ("🥚 QUAY TRỨNG MỞ PET", MubiTheme.BtnGold, new Color(0.06f, 0.05f, 0.02f), () =>
+                {
+                    Hide();
+                    PokeMonPetChestUI.Open();
+                }),
+                (on ? "TẮT THEO 3D" : "BẬT THEO 3D", on ? MubiTheme.BtnCrimson : MubiTheme.BtnEmerald, Color.white, () =>
                 {
                     PokePetProgressStore.IsCompanionFollowing = !PokePetProgressStore.IsCompanionFollowing;
                     MubiMusicManager.Instance?.PlaySFX("sfx_claim");
                     SelectTab(5);
                 })
             );
+        }
+
+        // ==================== VISUAL BANNER & FRAMED REWARD TILE HELPERS ====================
+        private void AddHeroBanner(Transform parent, string bannerRes, string showcaseSlug, string title, string subtitle)
+        {
+            var box = MubiTheme.CreateBox(parent, "HeroBanner", MubiTheme.HeaderBg, MubiTheme.GoldBorder, 1.5f);
+            var le = box.gameObject.AddComponent<LayoutElement>();
+            le.preferredHeight = 104f; le.minHeight = 104f;
+
+            var bTex = Resources.Load<Texture2D>(bannerRes);
+            if (bTex != null)
+            {
+                var bgGo = new GameObject("BannerArt", typeof(RectTransform), typeof(RawImage));
+                bgGo.transform.SetParent(box.transform, false);
+                var ri = bgGo.GetComponent<RawImage>();
+                ri.texture = bTex; ri.raycastTarget = false;
+                Stretch(ri.rectTransform, 0f);
+            }
+
+            // Featured Pokémon 3D Portrait in Ornate Gold Frame on Right Side of Banner!
+            DragonHeraPetUI.PetDef? feat = null;
+            for (int i = 0; i < DragonHeraPetUI.Roster.Length; i++)
+                if (string.Equals(DragonHeraPetUI.Roster[i].slug, showcaseSlug, StringComparison.OrdinalIgnoreCase))
+                { feat = DragonHeraPetUI.Roster[i]; break; }
+            if (!feat.HasValue && DragonHeraPetUI.Roster.Length > 0) feat = DragonHeraPetUI.Roster[0];
+
+            if (feat.HasValue)
+            {
+                var pSlot = MubiTheme.CreateBox(box.transform, "FeatPet", new Color(0.03f, 0.08f, 0.18f, 0.92f), MubiTheme.Gold, 1.6f);
+                pSlot.rectTransform.anchorMin = new Vector2(0.84f, 0.08f); pSlot.rectTransform.anchorMax = new Vector2(0.975f, 0.92f);
+                pSlot.rectTransform.offsetMin = Vector2.zero; pSlot.rectTransform.offsetMax = Vector2.zero;
+                var pGo = new GameObject("Portrait", typeof(RectTransform), typeof(RawImage));
+                pGo.transform.SetParent(pSlot.transform, false);
+                Stretch(pGo.GetComponent<RectTransform>(), 4f);
+                pGo.GetComponent<RawImage>().texture = DragonHeraPetUI.LoadPetPortrait(feat.Value);
+                pGo.GetComponent<RawImage>().raycastTarget = false;
+            }
+
+            Text t1 = MubiTheme.CreateLabel(box.transform, "BTitle", title, 14, MubiTheme.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            t1.rectTransform.anchorMin = new Vector2(0.025f, 0.56f); t1.rectTransform.anchorMax = new Vector2(0.82f, 0.94f);
+            t1.rectTransform.offsetMin = Vector2.zero; t1.rectTransform.offsetMax = Vector2.zero;
+
+            Text t2 = MubiTheme.CreateLabel(box.transform, "BSub", subtitle, 11, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
+            t2.rectTransform.anchorMin = new Vector2(0.025f, 0.08f); t2.rectTransform.anchorMax = new Vector2(0.82f, 0.58f);
+            t2.rectTransform.offsetMin = Vector2.zero; t2.rectTransform.offsetMax = Vector2.zero;
+        }
+
+        private void AddVisualRewardRow(Transform parent, string title, LiveRewardBundle b, string btnText, Color btnBg, Color accent, UnityEngine.Events.UnityAction onClick)
+        {
+            Image card = MubiTheme.CreateBox(parent, "VisualRewardCard", MubiTheme.CardBg, new Color(accent.r, accent.g, accent.b, 0.62f), 1.4f);
+            var le = card.gameObject.AddComponent<LayoutElement>();
+            le.preferredHeight = 92f; le.minHeight = 92f;
+
+            Image bar = MubiTheme.CreateBox(card.transform, "Accent", accent);
+            bar.rectTransform.anchorMin = Vector2.zero; bar.rectTransform.anchorMax = new Vector2(0.012f, 1f);
+            bar.rectTransform.offsetMin = Vector2.zero; bar.rectTransform.offsetMax = Vector2.zero;
+
+            Text t1 = MubiTheme.CreateLabel(card.transform, "T1", title, 12, accent, TextAnchor.MiddleLeft, FontStyle.Bold);
+            t1.rectTransform.anchorMin = new Vector2(0.024f, 0.66f); t1.rectTransform.anchorMax = new Vector2(0.75f, 0.96f);
+            t1.rectTransform.offsetMin = Vector2.zero; t1.rectTransform.offsetMax = Vector2.zero;
+
+            // Visual Framed Reward Icon Strip (up to 6 crisp framed icon tiles with qty badges!)
+            var strip = new GameObject("RewardIcons", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            strip.transform.SetParent(card.transform, false);
+            var srt = strip.GetComponent<RectTransform>();
+            srt.anchorMin = new Vector2(0.024f, 0.08f); srt.anchorMax = new Vector2(0.75f, 0.64f);
+            srt.offsetMin = Vector2.zero; srt.offsetMax = Vector2.zero;
+            var hlg = strip.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 6f; hlg.childControlWidth = false; hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false; hlg.childForceExpandHeight = true;
+
+            int shown = 0;
+            if (b != null && !string.IsNullOrEmpty(b.grantPetSlug))
+            {
+                for (int i = 0; i < DragonHeraPetUI.Roster.Length; i++)
+                {
+                    if (string.Equals(DragonHeraPetUI.Roster[i].slug, b.grantPetSlug, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var pet = DragonHeraPetUI.Roster[i];
+                        AddFramedRewardTile(strip.transform, DragonHeraPetUI.LoadPetPortrait(pet), "PET 3D", MubiTheme.Gold);
+                        shown++;
+                        break;
+                    }
+                }
+            }
+            if (b != null && b.baChu > 0 && shown < 6) { AddFramedRewardTile(strip.transform, PokeUiIconHelper.GetIconTexture("Pokedex/UI/pdx_badge_overlord", "shard", new Color(1f, 0.62f, 0.14f)), "BC x" + b.baChu, new Color(1f, 0.62f, 0.14f)); shown++; }
+            if (b != null && b.congHuong > 0 && shown < 6) { AddFramedRewardTile(strip.transform, PokeUiIconHelper.GetIconTexture("Pokedex/UI/pdx_badge_synergy", "shard", MubiTheme.Purple), "CH x" + b.congHuong, MubiTheme.Purple); shown++; }
+            if (b != null && b.dynamax > 0 && shown < 6) { AddFramedRewardTile(strip.transform, PokeUiIconHelper.GetIconTexture("Pokedex/BagIcons/item_06", "star", MubiTheme.Crimson), "DM x" + b.dynamax, MubiTheme.Crimson); shown++; }
+            if (b != null && b.exp > 0 && shown < 6) { AddFramedRewardTile(strip.transform, PokeUiIconHelper.GetIconTexture("Pokedex/BagIcons/item_01", "gift", MubiTheme.Cyan), "EXP x" + b.exp, MubiTheme.Cyan); shown++; }
+            if (b != null && b.berry > 0 && shown < 6) { AddFramedRewardTile(strip.transform, PokeUiIconHelper.GetIconTexture(null, "egg", MubiTheme.Emerald), "BR x" + b.berry, MubiTheme.Emerald); shown++; }
+            if (b != null && b.geneDna > 0 && shown < 6) { AddFramedRewardTile(strip.transform, PokeUiIconHelper.GetIconTexture("Pokedex/BagIcons/item_30", "evolve", MubiTheme.Gold), "DNA x" + b.geneDna, MubiTheme.Gold); shown++; }
+
+            if (shown == 0)
+                AddFramedRewardTile(strip.transform, PokeUiIconHelper.GetIconTexture(null, "gift", MubiTheme.Gold), "QUÀ VIP", MubiTheme.Gold);
+
+            Button btn = MubiTheme.CreateButton(card.transform, "Btn", btnText, btnBg, Color.white, 12, onClick);
+            RectTransform brt = btn.GetComponent<RectTransform>();
+            brt.anchorMin = new Vector2(0.765f, 0.18f); brt.anchorMax = new Vector2(0.985f, 0.82f);
+            brt.offsetMin = Vector2.zero; brt.offsetMax = Vector2.zero;
+        }
+
+        private void AddFramedRewardTile(Transform parent, Texture2D iconTex, string badgeText, Color borderCol)
+        {
+            var tile = MubiTheme.CreateBox(parent, "RTile", new Color(0.03f, 0.08f, 0.18f, 0.96f), borderCol, 1.3f);
+            var le = tile.gameObject.AddComponent<LayoutElement>();
+            le.preferredWidth = 54f; le.minWidth = 54f;
+
+            var ig = new GameObject("Icon", typeof(RectTransform), typeof(RawImage));
+            ig.transform.SetParent(tile.transform, false);
+            var ri = ig.GetComponent<RawImage>();
+            ri.texture = iconTex; ri.raycastTarget = false;
+            ri.rectTransform.anchorMin = new Vector2(0.10f, 0.30f); ri.rectTransform.anchorMax = new Vector2(0.90f, 0.94f);
+            ri.rectTransform.offsetMin = Vector2.zero; ri.rectTransform.offsetMax = Vector2.zero;
+
+            var qtyStrip = MubiTheme.CreateBox(tile.transform, "QtyBg", new Color(0.02f, 0.05f, 0.12f, 0.90f));
+            qtyStrip.rectTransform.anchorMin = new Vector2(0.02f, 0.02f); qtyStrip.rectTransform.anchorMax = new Vector2(0.98f, 0.30f);
+            qtyStrip.rectTransform.offsetMin = Vector2.zero; qtyStrip.rectTransform.offsetMax = Vector2.zero;
+            var qt = MubiTheme.CreateLabel(qtyStrip.transform, "Q", badgeText, 8, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Stretch(qt.rectTransform, 0f);
         }
 
         // ==================== LAYOUT HELPERS ====================
@@ -637,32 +798,6 @@ namespace MubiPokemonUI
             return content.transform;
         }
 
-        private void AddClaimRow(Transform parent, string title, string desc, string btnText, Color btnBg, Color accent, UnityEngine.Events.UnityAction onClick)
-        {
-            Image card = MubiTheme.CreateBox(parent, "ClaimCard", new Color(0.09f, 0.17f, 0.30f, 0.96f), new Color(accent.r, accent.g, accent.b, 0.45f), 1.2f);
-            if (_actRowBg != null) { card.sprite = _actRowBg; card.type = Image.Type.Simple; card.color = new Color(0.18f, 0.30f, 0.50f, 0.94f); }
-            var le = card.gameObject.AddComponent<LayoutElement>();
-            le.preferredHeight = 72f;
-            le.minHeight = 72f;
-
-            Image bar = MubiTheme.CreateBox(card.transform, "Accent", accent);
-            bar.rectTransform.anchorMin = Vector2.zero; bar.rectTransform.anchorMax = new Vector2(0.012f, 1f);
-            bar.rectTransform.offsetMin = Vector2.zero; bar.rectTransform.offsetMax = Vector2.zero;
-
-            Text t1 = MubiTheme.CreateLabel(card.transform, "T1", title, 13, accent, TextAnchor.MiddleLeft, FontStyle.Bold);
-            t1.rectTransform.anchorMin = new Vector2(0.025f, 0.50f); t1.rectTransform.anchorMax = new Vector2(0.73f, 0.95f);
-            t1.rectTransform.offsetMin = Vector2.zero; t1.rectTransform.offsetMax = Vector2.zero;
-
-            Text t2 = MubiTheme.CreateLabel(card.transform, "T2", desc, 11, Color.white, TextAnchor.MiddleLeft, FontStyle.Normal);
-            t2.rectTransform.anchorMin = new Vector2(0.025f, 0.05f); t2.rectTransform.anchorMax = new Vector2(0.73f, 0.52f);
-            t2.rectTransform.offsetMin = Vector2.zero; t2.rectTransform.offsetMax = Vector2.zero;
-
-            Button btn = MubiTheme.CreateButton(card.transform, "Btn", btnText, btnBg, Color.white, 12, onClick);
-            RectTransform brt = btn.GetComponent<RectTransform>();
-            brt.anchorMin = new Vector2(0.75f, 0.14f); brt.anchorMax = new Vector2(0.985f, 0.86f);
-            brt.offsetMin = Vector2.zero; brt.offsetMax = Vector2.zero;
-        }
-
         private GridLayoutGroup CreateGrid(Transform parent, int cols, Vector2 cellSize, Vector2 spacing, float bottomReserve)
         {
             GameObject go = new GameObject("Grid", typeof(RectTransform), typeof(GridLayoutGroup));
@@ -692,10 +827,9 @@ namespace MubiPokemonUI
 
         private void AddInfoCard(Transform parent, string title, string desc, Color accent, float height = 78f)
         {
-            Image card = MubiTheme.CreateBox(parent, "InfoCard", new Color(0.08f, 0.17f, 0.30f, 0.96f), new Color(accent.r, accent.g, accent.b, 0.45f), 1.2f);
+            Image card = MubiTheme.CreateBox(parent, "InfoCard", MubiTheme.CardBg, new Color(accent.r, accent.g, accent.b, 0.45f), 1.2f);
             var le = card.gameObject.AddComponent<LayoutElement>();
-            le.preferredHeight = height;
-            le.minHeight = height;
+            le.preferredHeight = height; le.minHeight = height;
 
             Image bar = MubiTheme.CreateBox(card.transform, "Accent", accent);
             bar.rectTransform.anchorMin = Vector2.zero; bar.rectTransform.anchorMax = new Vector2(0.012f, 1f);

@@ -1216,6 +1216,11 @@ public class Panel : IActionListener, IChatable
         {
             setTabInventory(resetSelect: true);
         }
+        if (!MubiPokemonUI.PokeMonDragonHeraBagUI.AllowLegacyNroMenuOnce)
+        {
+            if (GameCanvas.panel2 != null) { GameCanvas.panel2.isShow = false; GameCanvas.panel2.isClose = true; }
+            return;
+        }
         if (GameCanvas.w > 2 * WIDTH_PANEL)
         {
             GameCanvas.panel2 = new Panel();
@@ -1784,12 +1789,17 @@ public class Panel : IActionListener, IChatable
 
     public void show()
     {
-        if (type == 2 && !MubiPokemonUI.PokeMonDragonHeraBagUI.AllowLegacyNroMenuOnce)
+        if ((type == 0 || type == 2) && !MubiPokemonUI.PokeMonDragonHeraBagUI.AllowLegacyNroMenuOnce)
         {
             isShow = false;
             isClose = true;
-            MubiPokemonUI.PokeMonDragonHeraBagUI.Open(1);
+            if (GameCanvas.panel2 != null) { GameCanvas.panel2.isShow = false; GameCanvas.panel2.isClose = true; }
+            MubiPokemonUI.PokeMonDragonHeraBagUI.Open(type == 2 ? 1 : 0);
             return;
+        }
+        if ((type == 0 || type == 2) && MubiPokemonUI.PokeMonDragonHeraBagUI.AllowLegacyNroMenuOnce)
+        {
+            MubiPokemonUI.PokeMonDragonHeraBagUI.AllowLegacyNroMenuOnce = false;
         }
         if (GameCanvas.isTouch)
         {
