@@ -241,20 +241,30 @@ namespace MubiPokemonUI
 
         private static void GrantRandomBossPokemonReward(string bossName)
         {
-            int idx = UnityEngine.Random.Range(0, DragonHeraPetUI.Roster.Length);
-            var pet = DragonHeraPetUI.Roster[idx];
             var prog = PokeLiveConfigManager.Current != null && PokeLiveConfigManager.Current.progression != null
                 ? PokeLiveConfigManager.Current.progression
                 : new LiveProgressionCfg();
-            PokePetProgressStore.UnlockPokemon(pet.slug, pet.tierLabel, out _);
-            PokePetProgressStore.ActiveCompanionRosterIndex = idx;
-            PokePetProgressStore.IsCompanionFollowing = true;
             PokePetProgressStore.ShardsBaChu += prog.bossDropBaChu;
             PokePetProgressStore.ShardsCongHuong += prog.bossDropCongHuong;
             PokePetProgressStore.ShardsDynamax += prog.bossDropDynamax;
             PokePetProgressStore.ExpStones += prog.bossDropExp;
-            MubiMusicManager.Instance?.PlaySFX("sfx_evolve");
-            HudPokeButtons.ShowQuickToast($"Hạ {bossName}! Nhận Đệ Tử Pokémon 3D: {pet.name} + {prog.bossDropBaChu} BC / {prog.bossDropCongHuong} CH / {prog.bossDropDynamax} Dynamax!");
+
+            float dropPct = Mathf.Clamp(prog.bossDropPetChance, 0f, 100f);
+            if (UnityEngine.Random.Range(0f, 100f) <= dropPct)
+            {
+                int idx = UnityEngine.Random.Range(0, DragonHeraPetUI.Roster.Length);
+                var pet = DragonHeraPetUI.Roster[idx];
+                PokePetProgressStore.UnlockPokemon(pet.slug, pet.tierLabel, out _);
+                PokePetProgressStore.ActiveCompanionRosterIndex = idx;
+                PokePetProgressStore.IsCompanionFollowing = true;
+                MubiMusicManager.Instance?.PlaySFX("sfx_evolve");
+                HudPokeButtons.ShowQuickToast($"Hạ {bossName}! Nhận Đệ Tử Pokémon 3D: {pet.name} + {prog.bossDropBaChu} BC / {prog.bossDropCongHuong} CH / {prog.bossDropDynamax} Dynamax!");
+            }
+            else
+            {
+                MubiMusicManager.Instance?.PlaySFX("sfx_claim");
+                HudPokeButtons.ShowQuickToast($"Hạ {bossName}! Nhận +{prog.bossDropBaChu} BC / +{prog.bossDropCongHuong} CH / +{prog.bossDropDynamax} Dynamax!");
+            }
         }
 
         private static void Draw3DCompanionAt(mGraphics g, DragonHeraPetUI.PetDef pet, int form, int worldX, int worldY, int sz, int dir, float lunge)

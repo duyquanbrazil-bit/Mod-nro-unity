@@ -70,6 +70,27 @@ namespace MubiPokemonUI
             return c;
         }
 
+        public static void ApplyLiveStarterPets(string[] slugs)
+        {
+            if (slugs == null || slugs.Length == 0) return;
+            EnsureStarterInit();
+            bool changed = false;
+            for (int i = 0; i < slugs.Length; i++)
+            {
+                string s = (slugs[i] ?? "").Trim().ToLowerInvariant();
+                if (string.IsNullOrEmpty(s)) continue;
+                string key = PFX + "OWN_V4_" + s;
+                if (PlayerPrefs.GetInt(key, 0) != 1)
+                {
+                    PlayerPrefs.SetInt(key, 1);
+                    if (PlayerPrefs.GetInt(PFX + "LV_" + s, 0) < 10)
+                        PlayerPrefs.SetInt(PFX + "LV_" + s, 10);
+                    changed = true;
+                }
+            }
+            if (changed) PlayerPrefs.Save();
+        }
+
         /// <summary>
         /// Unlocks a Pokémon from Gacha Egg Hatching, Boss Drop, Giftcode, or Top-Up.
         /// Returns true if NEWLY unlocked; returns false if duplicate and converts it to Evolution Shards + EXP!

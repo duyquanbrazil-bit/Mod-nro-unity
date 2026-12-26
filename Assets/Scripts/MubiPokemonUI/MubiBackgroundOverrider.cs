@@ -75,9 +75,11 @@ namespace MubiPokemonUI
         void Update()
         {
             bool inGame = false;
+            bool isCreateChar = false;
             try
             {
                 inGame = (GameCanvas.currentScreen != null && GameScr.instance != null && GameCanvas.currentScreen == GameScr.instance);
+                isCreateChar = (GameCanvas.currentScreen != null && CreateCharScr.instance != null && GameCanvas.currentScreen == CreateCharScr.instance);
             }
             catch { }
 
@@ -89,10 +91,14 @@ namespace MubiPokemonUI
                     if (_bgImage.texture != target) _bgImage.texture = target;
                     if (_bgImage.color != Color.white) _bgImage.color = Color.white;
                 }
+                else
+                {
+                    _bgImage.color = new Color(0.06f, 0.14f, 0.28f, 1f);
+                }
             }
             if (_logoImage != null)
             {
-                bool showLogo = !inGame && _logoTex != null && !PokeUiIconHelper.IsAnyPokemonModalOpen();
+                bool showLogo = !inGame && !isCreateChar && _logoTex != null && !PokeUiIconHelper.IsAnyPokemonModalOpen();
                 if (_logoImage.gameObject.activeSelf != showLogo) _logoImage.gameObject.SetActive(showLogo);
             }
         }

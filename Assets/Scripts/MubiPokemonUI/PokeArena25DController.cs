@@ -1049,11 +1049,15 @@ namespace MubiPokemonUI
                 foreach (var tgt in targets)
                 {
                     if (!tgt.IsAlive) continue;
-                    bool crit = UnityEngine.Random.value < (isFinalTick ? 0.36f : 0.22f);
+                    var progCfg = PokeLiveConfigManager.Current?.progression;
+                    float liveCritP = progCfg != null ? Mathf.Clamp01(progCfg.arenaCritChance / 100f) : 0.24f;
+                    float liveCritMul = progCfg != null ? Mathf.Max(1.0f, progCfg.arenaCritMult) : 1.85f;
+                    float liveDmgMul = progCfg != null ? Mathf.Max(0.1f, progCfg.arenaSkillDmgMult) : 1.0f;
+                    bool crit = UnityEngine.Random.value < (isFinalTick ? Mathf.Min(0.95f, liveCritP * 1.35f) : liveCritP);
                     if (crit) anyCrit = true;
 
-                    float baseFull = actor.atk * sk.dmgMult * lvBoost * UnityEngine.Random.Range(0.92f, 1.08f);
-                    int tickDmg = Mathf.Max(120, Mathf.RoundToInt((baseFull / hitTicks) * (isFinalTick ? 1.25f : 0.90f) * (crit ? 1.5f : 1f)));
+                    float baseFull = actor.atk * sk.dmgMult * lvBoost * liveDmgMul * UnityEngine.Random.Range(0.92f, 1.08f);
+                    int tickDmg = Mathf.Max(120, Mathf.RoundToInt((baseFull / hitTicks) * (isFinalTick ? 1.25f : 0.90f) * (crit ? liveCritMul : 1f)));
                     totalDmgShown += tickDmg;
 
                     tgt.hp = Mathf.Max(0, tgt.hp - tickDmg);

@@ -31,7 +31,7 @@ public class CreateCharScr : mScreen, IActionListener
 
 	private int disY;
 
-	private int[] bgID = new int[3] { 45, 4, 8 };
+	private int[] bgID = new int[3] { 0, 4, 8 };
 
 	public int yBegin;
 
@@ -71,7 +71,11 @@ public class CreateCharScr : mScreen, IActionListener
 		}
 		indexGender = 1;
 		tAddName = new TField();
-		tAddName.width = GameCanvas.loginScr.tfUser.width;
+		tAddName.width = (GameCanvas.loginScr != null && GameCanvas.loginScr.tfUser != null) ? GameCanvas.loginScr.tfUser.width : 160;
+		if (tAddName.width < 110 && GameCanvas.w >= 200)
+		{
+			tAddName.width = 160;
+		}
 		if (GameCanvas.w < 200)
 		{
 			tAddName.width = 60;
@@ -94,10 +98,16 @@ public class CreateCharScr : mScreen, IActionListener
 		tAddName.setIputType(TField.INPUT_TYPE_ANY);
 		tAddName.showSubTextField = false;
 		tAddName.strInfo = mResources.char_name;
-		if (tAddName.getText().Equals("@"))
+		try
 		{
-			tAddName.setText(GameCanvas.loginScr.tfUser.getText().Substring(0, GameCanvas.loginScr.tfUser.getText().IndexOf("@")));
+			if (tAddName.getText().Equals("@") && GameCanvas.loginScr != null && GameCanvas.loginScr.tfUser != null)
+			{
+				string u = GameCanvas.loginScr.tfUser.getText();
+				int atIdx = u != null ? u.IndexOf("@") : -1;
+				if (atIdx > 0) tAddName.setText(u.Substring(0, atIdx));
+			}
 		}
+		catch { }
 		tAddName.name = mResources.char_name;
 		indexGender = 1;
 		indexHair = 0;
@@ -227,33 +237,52 @@ public class CreateCharScr : mScreen, IActionListener
 		LoginScr.isContinueToLogin = false;
 		GameCanvas.menu.showMenu = false;
 		GameCanvas.endDlg();
+		Main.PauseNroGui = false;
 		base.switchToMe();
 		indexGender = Res.random(0, 3);
 		indexHair = Res.random(0, 3);
 		doChangeMap();
 		Char.isLoadingMap = false;
-		tAddName.setFocusWithKb(true);
+		// Do NOT auto-open full-screen white Android landscape TouchScreenKeyboard on entry; let user see character & planets first and tap Name box to type.
+		if (!GameCanvas.isTouch)
+		{
+			tAddName.setFocusWithKb(true);
+		}
+		else
+		{
+			tAddName.isFocus = false;
+		}
 		ServerListScreen.countDieConnect = 0;
 	}
 
 	public void doChangeMap()
 	{
-		TileMap.maps = new int[MapTemplate.maps[indexGender].Length];
-		for (int i = 0; i < MapTemplate.maps[indexGender].Length; i++)
+		try
 		{
-			TileMap.maps[i] = MapTemplate.maps[indexGender][i];
+			if (indexGender < 0 || indexGender > 2) indexGender = 0;
+			if (MapTemplate.maps != null && indexGender < MapTemplate.maps.Length && MapTemplate.maps[indexGender] != null)
+			{
+				TileMap.maps = new int[MapTemplate.maps[indexGender].Length];
+				for (int i = 0; i < MapTemplate.maps[indexGender].Length; i++)
+				{
+					TileMap.maps[i] = MapTemplate.maps[indexGender][i];
+				}
+				TileMap.types = MapTemplate.types[indexGender];
+				TileMap.pxh = MapTemplate.pxh[indexGender];
+				TileMap.pxw = MapTemplate.pxw[indexGender];
+				TileMap.tmw = MapTemplate.tmw[indexGender];
+				TileMap.tmh = MapTemplate.tmh[indexGender];
+			}
+			TileMap.tileID = bgID[indexGender] + 1;
+			TileMap.loadMainTile();
+			TileMap.loadTileCreatChar();
+			GameCanvas.loadBG(bgID[indexGender]);
+			GameScr.loadCamera(false, cx, cy);
 		}
-		TileMap.types = MapTemplate.types[indexGender];
-		TileMap.pxh = MapTemplate.pxh[indexGender];
-		TileMap.pxw = MapTemplate.pxw[indexGender];
-		TileMap.tileID = MapTemplate.pxw[indexGender];
-		TileMap.tmw = MapTemplate.tmw[indexGender];
-		TileMap.tmh = MapTemplate.tmh[indexGender];
-		TileMap.tileID = bgID[indexGender] + 1;
-		TileMap.loadMainTile();
-		TileMap.loadTileCreatChar();
-		GameCanvas.loadBG(bgID[indexGender]);
-		GameScr.loadCamera(false, cx, cy);
+		catch (Exception ex)
+		{
+			Cout.LogError("CreateCharScr doChangeMap err: " + ex.ToString());
+		}
 	}
 
 	public override void keyPress(int keyCode)
@@ -417,27 +446,14 @@ public class CreateCharScr : mScreen, IActionListener
 		{
 			return;
 		}
+		if (indexGender < 0 || indexGender > 2) indexGender = 0;
+		if (indexHair < 0 || indexHair > 2) indexHair = 0;
+
 		GameCanvas.paintBGGameScr(g);
-		g.translate(-GameScr.cmx, -GameScr.cmy);
-		if (!GameCanvas.lowGraphic)
-		{
-			for (int i = 0; i < MapTemplate.vCurrItem[indexGender].size(); i++)
-			{
-				BgItem bgItem = (BgItem)MapTemplate.vCurrItem[indexGender].elementAt(i);
-				if (bgItem.idImage != -1 && bgItem.layer == 1)
-				{
-					bgItem.paint(g);
-				}
-			}
-		}
-		if (mSystem.clientType == 5)
-		{
-			GameCanvas.paint_ios_bg(g);
-		}
-		else
-		{
-			TileMap.paintTilemap(g);
-		}
+		// Draw clean dark-sapphire translucent wash over background so CreateCharScr never looks blank/white
+		g.setColor(0x0B162C);
+		g.fillRect(0, 0, GameCanvas.w, GameCanvas.h);
+
 		int num = 30;
 		if (GameCanvas.w == 128)
 		{
@@ -446,34 +462,73 @@ public class CreateCharScr : mScreen, IActionListener
 		int num2 = hairID[indexGender][indexHair];
 		int num3 = defaultLeg[indexGender];
 		int num4 = defaultBody[indexGender];
-		g.drawImage(TileMap.bong, cx, cy + dy, 3);
-		Part part = GameScr.parts[num2];
-		Part part2 = GameScr.parts[num3];
-		Part part3 = GameScr.parts[num4];
-		SmallImage.drawSmallImage(g, part.pi[Char.CharInfo[cf][0][0]].id, cx + Char.CharInfo[cf][0][1] + part.pi[Char.CharInfo[cf][0][0]].dx, cy - Char.CharInfo[cf][0][2] + part.pi[Char.CharInfo[cf][0][0]].dy + dy, 0, 0);
-		SmallImage.drawSmallImage(g, part2.pi[Char.CharInfo[cf][1][0]].id, cx + Char.CharInfo[cf][1][1] + part2.pi[Char.CharInfo[cf][1][0]].dx, cy - Char.CharInfo[cf][1][2] + part2.pi[Char.CharInfo[cf][1][0]].dy + dy, 0, 0);
-		SmallImage.drawSmallImage(g, part3.pi[Char.CharInfo[cf][2][0]].id, cx + Char.CharInfo[cf][2][1] + part3.pi[Char.CharInfo[cf][2][0]].dx, cy - Char.CharInfo[cf][2][2] + part3.pi[Char.CharInfo[cf][2][0]].dy + dy, 0, 0);
-		if (!GameCanvas.lowGraphic)
+		Part part = (GameScr.parts != null && num2 >= 0 && num2 < GameScr.parts.Length) ? GameScr.parts[num2] : null;
+		Part part2 = (GameScr.parts != null && num3 >= 0 && num3 < GameScr.parts.Length) ? GameScr.parts[num3] : null;
+		Part part3 = (GameScr.parts != null && num4 >= 0 && num4 < GameScr.parts.Length) ? GameScr.parts[num4] : null;
+
+		try
 		{
-			for (int j = 0; j < MapTemplate.vCurrItem[indexGender].size(); j++)
+			g.translate(-GameScr.cmx, -GameScr.cmy);
+			if (!GameCanvas.lowGraphic && MapTemplate.vCurrItem != null && indexGender < MapTemplate.vCurrItem.Length && MapTemplate.vCurrItem[indexGender] != null)
 			{
-				BgItem bgItem2 = (BgItem)MapTemplate.vCurrItem[indexGender].elementAt(j);
-				if (bgItem2.idImage != -1 && bgItem2.layer == 3)
+				for (int i = 0; i < MapTemplate.vCurrItem[indexGender].size(); i++)
 				{
-					bgItem2.paint(g);
+					BgItem bgItem = (BgItem)MapTemplate.vCurrItem[indexGender].elementAt(i);
+					if (bgItem != null && bgItem.idImage != -1 && bgItem.layer == 1)
+					{
+						bgItem.paint(g);
+					}
+				}
+			}
+			if (mSystem.clientType == 5)
+			{
+				GameCanvas.paint_ios_bg(g);
+			}
+			else if (TileMap.maps != null && TileMap.tmw > 0 && TileMap.tmh > 0)
+			{
+				TileMap.paintTilemap(g);
+			}
+			if (TileMap.bong != null)
+			{
+				g.drawImage(TileMap.bong, cx, cy + dy, 3);
+			}
+			if (part != null && part2 != null && part3 != null && part.pi != null && part2.pi != null && part3.pi != null)
+			{
+				SmallImage.drawSmallImage(g, part.pi[Char.CharInfo[cf][0][0]].id, cx + Char.CharInfo[cf][0][1] + part.pi[Char.CharInfo[cf][0][0]].dx, cy - Char.CharInfo[cf][0][2] + part.pi[Char.CharInfo[cf][0][0]].dy + dy, 0, 0);
+				SmallImage.drawSmallImage(g, part2.pi[Char.CharInfo[cf][1][0]].id, cx + Char.CharInfo[cf][1][1] + part2.pi[Char.CharInfo[cf][1][0]].dx, cy - Char.CharInfo[cf][1][2] + part2.pi[Char.CharInfo[cf][1][0]].dy + dy, 0, 0);
+				SmallImage.drawSmallImage(g, part3.pi[Char.CharInfo[cf][2][0]].id, cx + Char.CharInfo[cf][2][1] + part3.pi[Char.CharInfo[cf][2][0]].dx, cy - Char.CharInfo[cf][2][2] + part3.pi[Char.CharInfo[cf][2][0]].dy + dy, 0, 0);
+			}
+			if (!GameCanvas.lowGraphic && MapTemplate.vCurrItem != null && indexGender < MapTemplate.vCurrItem.Length && MapTemplate.vCurrItem[indexGender] != null)
+			{
+				for (int j = 0; j < MapTemplate.vCurrItem[indexGender].size(); j++)
+				{
+					BgItem bgItem2 = (BgItem)MapTemplate.vCurrItem[indexGender].elementAt(j);
+					if (bgItem2 != null && bgItem2.idImage != -1 && bgItem2.layer == 3)
+					{
+						bgItem2.paint(g);
+					}
 				}
 			}
 		}
+		catch (Exception)
+		{
+		}
+
 		g.translate(-g.getTranslateX(), -g.getTranslateY());
+		g.setClip(0, 0, GameCanvas.w, GameCanvas.h);
+
 		if (GameCanvas.w < 200)
 		{
 			GameCanvas.paintz.paintFrame(GameScr.popupX, GameScr.popupY, GameScr.popupW, GameScr.popupH, g);
-			SmallImage.drawSmallImage(g, part.pi[Char.CharInfo[0][0][0]].id, GameCanvas.w / 2 + Char.CharInfo[0][0][1] + part.pi[Char.CharInfo[0][0][0]].dx, GameScr.popupY + 30 + 3 * num - Char.CharInfo[0][0][2] + part.pi[Char.CharInfo[0][0][0]].dy + dy, 0, 0);
-			SmallImage.drawSmallImage(g, part2.pi[Char.CharInfo[0][1][0]].id, GameCanvas.w / 2 + Char.CharInfo[0][1][1] + part2.pi[Char.CharInfo[0][1][0]].dx, GameScr.popupY + 30 + 3 * num - Char.CharInfo[0][1][2] + part2.pi[Char.CharInfo[0][1][0]].dy + dy, 0, 0);
-			SmallImage.drawSmallImage(g, part3.pi[Char.CharInfo[0][2][0]].id, GameCanvas.w / 2 + Char.CharInfo[0][2][1] + part3.pi[Char.CharInfo[0][2][0]].dx, GameScr.popupY + 30 + 3 * num - Char.CharInfo[0][2][2] + part3.pi[Char.CharInfo[0][2][0]].dy + dy, 0, 0);
+			if (part != null && part2 != null && part3 != null && part.pi != null && part2.pi != null && part3.pi != null)
+			{
+				SmallImage.drawSmallImage(g, part.pi[Char.CharInfo[0][0][0]].id, GameCanvas.w / 2 + Char.CharInfo[0][0][1] + part.pi[Char.CharInfo[0][0][0]].dx, GameScr.popupY + 30 + 3 * num - Char.CharInfo[0][0][2] + part.pi[Char.CharInfo[0][0][0]].dy + dy, 0, 0);
+				SmallImage.drawSmallImage(g, part2.pi[Char.CharInfo[0][1][0]].id, GameCanvas.w / 2 + Char.CharInfo[0][1][1] + part2.pi[Char.CharInfo[0][1][0]].dx, GameScr.popupY + 30 + 3 * num - Char.CharInfo[0][1][2] + part2.pi[Char.CharInfo[0][1][0]].dy + dy, 0, 0);
+				SmallImage.drawSmallImage(g, part3.pi[Char.CharInfo[0][2][0]].id, GameCanvas.w / 2 + Char.CharInfo[0][2][1] + part3.pi[Char.CharInfo[0][2][0]].dx, GameScr.popupY + 30 + 3 * num - Char.CharInfo[0][2][2] + part3.pi[Char.CharInfo[0][2][0]].dy + dy, 0, 0);
+			}
 			for (int k = 0; k < mResources.MENUNEWCHAR.Length; k++)
 			{
-				if (selected == k)
+				if (selected == k && GameScr.arrow != null)
 				{
 					g.drawRegion(GameScr.arrow, 0, 0, 13, 16, 2, GameScr.popupX + 10 + ((GameCanvas.gameTick % 7 > 3) ? 1 : 0), GameScr.popupY + 35 + k * num, StaticObj.VCENTER_HCENTER);
 					g.drawRegion(GameScr.arrow, 0, 0, 13, 16, 0, GameScr.popupX + GameScr.popupW - 10 - ((GameCanvas.gameTick % 7 > 3) ? 1 : 0), GameScr.popupY + 35 + k * num, StaticObj.VCENTER_HCENTER);
@@ -494,7 +549,8 @@ public class CreateCharScr : mScreen, IActionListener
 					disY = 60;
 					if (GameCanvas.w > GameCanvas.h)
 					{
-						yButton = GameScr.popupY + 30 + 3 * num + part3.pi[Char.CharInfo[0][2][0]].dy + dy - 15;
+						int part3Dy = (part3 != null && part3.pi != null) ? part3.pi[Char.CharInfo[0][2][0]].dy : 0;
+						yButton = GameScr.popupY + 30 + 3 * num + part3Dy + dy - 15;
 						disY = 35;
 					}
 				}
@@ -521,48 +577,85 @@ public class CreateCharScr : mScreen, IActionListener
 				}
 				tAddName.y = yBegin;
 			}
+			if (tAddName.y < 18) tAddName.y = 18;
+			tAddName.x = GameCanvas.w / 2 - tAddName.width / 2;
+
+			// Clean Sapphire & Gold panel frame behind Name + Planet + Hair controls for 100% visibility
+			int panelW = 266;
+			int panelH = (yButton + disY + 28) - (tAddName.y - 16);
+			int panelX = GameCanvas.w / 2 - panelW / 2;
+			int panelY = tAddName.y - 16;
+			g.setColor(0xD4AF37);
+			g.fillRect(panelX - 2, panelY - 2, panelW + 4, panelH + 4);
+			g.setColor(0x0D1B36);
+			g.fillRect(panelX, panelY, panelW, panelH);
+			mFont.tahoma_7b_yellow.drawString(g, "TẠO NHÂN VẬT MỚI", GameCanvas.w / 2, panelY + 3, mFont.CENTER);
+
 			for (int l = 0; l < 3; l++)
 			{
 				int num5 = 78;
+				int bx = GameCanvas.w / 2 - num5 + l * num5;
 				if (l != indexGender)
 				{
-					g.drawImage(GameScr.imgLbtn, GameCanvas.w / 2 - num5 + l * num5, yButton, 3);
+					if (GameScr.imgLbtn != null)
+						g.drawImage(GameScr.imgLbtn, bx, yButton, 3);
+					else
+					{
+						g.setColor(0x1E3A68);
+						g.fillRect(bx - 34, yButton - 12, 68, 24);
+					}
 				}
 				else
 				{
-					if (selected == 1)
+					if (selected == 1 && GameScr.arrow != null)
 					{
-						g.drawRegion(GameScr.arrow, 0, 0, 13, 16, 4, GameCanvas.w / 2 - num5 + l * num5, yButton - 20 + ((GameCanvas.gameTick % 7 > 3) ? 1 : 0), StaticObj.VCENTER_HCENTER);
+						g.drawRegion(GameScr.arrow, 0, 0, 13, 16, 4, bx, yButton - 20 + ((GameCanvas.gameTick % 7 > 3) ? 1 : 0), StaticObj.VCENTER_HCENTER);
 					}
-					g.drawImage(GameScr.imgLbtnFocus, GameCanvas.w / 2 - num5 + l * num5, yButton, 3);
+					if (GameScr.imgLbtnFocus != null)
+						g.drawImage(GameScr.imgLbtnFocus, bx, yButton, 3);
+					else
+					{
+						g.setColor(0xF5B324);
+						g.fillRect(bx - 34, yButton - 12, 68, 24);
+					}
 				}
-				mFont.tahoma_7b_dark.drawString(g, mResources.MENUGENDER[l], GameCanvas.w / 2 - num5 + l * num5, yButton - 5, mFont.CENTER);
+				mFont.tahoma_7b_dark.drawString(g, mResources.MENUGENDER[l], bx, yButton - 5, mFont.CENTER);
 			}
 			for (int m = 0; m < 3; m++)
 			{
 				int num6 = 78;
+				int bx = GameCanvas.w / 2 - num6 + m * num6;
 				if (m != indexHair)
 				{
-					g.drawImage(GameScr.imgLbtn, GameCanvas.w / 2 - num6 + m * num6, yButton + disY, 3);
+					if (GameScr.imgLbtn != null)
+						g.drawImage(GameScr.imgLbtn, bx, yButton + disY, 3);
+					else
+					{
+						g.setColor(0x1E3A68);
+						g.fillRect(bx - 34, yButton + disY - 12, 68, 24);
+					}
 				}
 				else
 				{
-					if (selected == 2)
+					if (selected == 2 && GameScr.arrow != null)
 					{
-						g.drawRegion(GameScr.arrow, 0, 0, 13, 16, 4, GameCanvas.w / 2 - num6 + m * num6, yButton + disY - 20 + ((GameCanvas.gameTick % 7 > 3) ? 1 : 0), StaticObj.VCENTER_HCENTER);
+						g.drawRegion(GameScr.arrow, 0, 0, 13, 16, 4, bx, yButton + disY - 20 + ((GameCanvas.gameTick % 7 > 3) ? 1 : 0), StaticObj.VCENTER_HCENTER);
 					}
-					g.drawImage(GameScr.imgLbtnFocus, GameCanvas.w / 2 - num6 + m * num6, yButton + disY, 3);
+					if (GameScr.imgLbtnFocus != null)
+						g.drawImage(GameScr.imgLbtnFocus, bx, yButton + disY, 3);
+					else
+					{
+						g.setColor(0xF5B324);
+						g.fillRect(bx - 34, yButton + disY - 12, 68, 24);
+					}
 				}
-				mFont.tahoma_7b_dark.drawString(g, mResources.hairStyleName[indexGender][m], GameCanvas.w / 2 - num6 + m * num6, yButton + disY - 5, mFont.CENTER);
+				mFont.tahoma_7b_dark.drawString(g, mResources.hairStyleName[indexGender][m], bx, yButton + disY - 5, mFont.CENTER);
 			}
 			tAddName.paint(g);
 		}
 		g.setClip(0, 0, GameCanvas.w, GameCanvas.h);
 		mFont.tahoma_7b_white.drawString(g, mResources.server + " " + LoginScr.serverName, 5, 5, 0, mFont.tahoma_7b_dark);
-		if (!TouchScreenKeyboard.visible)
-		{
-			base.paint(g);
-		}
+		base.paint(g);
 	}
 
 	public void perform(int idAction, object p)

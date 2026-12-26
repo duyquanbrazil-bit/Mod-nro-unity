@@ -16,8 +16,15 @@ namespace MubiPokemonUI
         public int bossDropCongHuong = 25;
         public int bossDropDynamax = 60;
         public int bossDropExp = 12;
+        public float bossDropPetChance = 100f;
         public float arenaRewardMult = 1.0f;
         public float eggRewardMult = 1.0f;
+        public float arenaCritChance = 24f;
+        public float arenaCritMult = 1.85f;
+        public float arenaSkillDmgMult = 1.0f;
+        public float companionAtkCooldown = 1.8f;
+        public float companionDmgMult = 1.0f;
+        public float upgradeCostMult = 1.0f;
     }
 
     [Serializable]
@@ -84,15 +91,34 @@ namespace MubiPokemonUI
     }
 
     [Serializable]
+    public class LiveEggPetPoolEntry
+    {
+        public string slug;
+        public float weight = 10f;
+    }
+
+    [Serializable]
     public class LiveEggTierCfg
     {
         public int itemId;
+        public bool enabled = true;
         public string title;
         public string desc;
-        public int costGoldBar = 1;
-        public int costGoldBar10 = 9;
+        public string defaultCurrency = "ngoc";
+        public bool allowNgoc = true;
+        public bool allowVang = true;
+        public bool allowCoin = true;
+        public bool allowGoldBar = true;
+        public int costNgoc = 50;
+        public int costNgoc10 = 450;
         public int costDiamond = 50;
         public int costDiamond10 = 450;
+        public long costVang = 5000000;
+        public long costVang10 = 45000000;
+        public int costCoin = 1000;
+        public int costCoin10 = 9000;
+        public int costGoldBar = 1;
+        public int costGoldBar10 = 9;
         public float rateThuong = 30f;
         public float rateHiem = 35f;
         public float rateSsr = 22f;
@@ -100,6 +126,7 @@ namespace MubiPokemonUI
         public float rateCongHuong = 3f;
         public float rateCucDai = 0.8f;
         public float rateThanThoai = 0.2f;
+        public LiveEggPetPoolEntry[] petPool = new LiveEggPetPoolEntry[0];
     }
 
     [Serializable]
@@ -108,6 +135,7 @@ namespace MubiPokemonUI
         public int configVersion = 1;
         public string updatedAt = "";
         public string serverNotice = "";
+        public string[] starterPetSlugs = new string[0];
         public LiveProgressionCfg progression = new LiveProgressionCfg();
         public LiveRechargeCfg recharge = new LiveRechargeCfg();
         public LiveEggTierCfg[] eggTiers = new LiveEggTierCfg[0];
@@ -126,6 +154,8 @@ namespace MubiPokemonUI
         public int totalVnd;
         public int dailyVnd;
         public int vndBalance;
+        public int coinBalance;
+        public long goldBalance;
         public int thoiVang;
         public int diamondBalance;
         public string today;
@@ -144,9 +174,11 @@ namespace MubiPokemonUI
     {
         public bool ok;
         public string error;
-        public int remainGoldBar;
+        public long remainGold;
         public int remainDiamond;
-        public int costPaid;
+        public int remainCoin;
+        public int remainGoldBar;
+        public long costPaid;
         public string currency;
     }
 
@@ -335,15 +367,15 @@ namespace MubiPokemonUI
             }
         }
 
-        public void RequestEggHatch(int tierIdx, int count, string currency, int cost, Action<bool, string, int, int> onResult)
+        public void RequestEggHatch(int tierIdx, int count, string currency, long cost, Action<bool, string, EggHatchResponse> onResult)
         {
             StartCoroutine(CoRequestEggHatch(tierIdx, count, currency, cost, onResult));
         }
 
-        private IEnumerator CoRequestEggHatch(int tierIdx, int count, string currency, int cost, Action<bool, string, int, int> onResult)
+        private IEnumerator CoRequestEggHatch(int tierIdx, int count, string currency, long cost, Action<bool, string, EggHatchResponse> onResult)
         {
             string user = GetCurrentPlayerKey().Replace("\"", "");
-            string cur = (currency ?? "gold_bar").Replace("\"", "");
+            string cur = (currency ?? "ngoc").Replace("\"", "");
             string payload = "{\"user\":\"" + user + "\",\"tierIdx\":" + tierIdx + ",\"count\":" + count + ",\"currency\":\"" + cur + "\",\"cost\":" + cost + "}";
             string url = GetPanelBaseUrl() + "/api/hatch-egg";
 
@@ -363,17 +395,20 @@ namespace MubiPokemonUI
                 {
                     if (CachedTopup != null)
                     {
-                        CachedTopup.thoiVang = resp.remainGoldBar;
+                        CachedTopup.goldBalance = resp.remainGold;
                         CachedTopup.diamondBalance = resp.remainDiamond;
+                        CachedTopup.coinBalance = resp.remainCoin;
+                        CachedTopup.vndBalance = resp.remainCoin;
+                        CachedTopup.thoiVang = resp.remainGoldBar;
                     }
-                    onResult?.Invoke(true, "OK", resp.remainGoldBar, resp.remainDiamond);
+                    onResult?.Invoke(true, "OK", resp);
                 }
                 else
                 {
                     string err = (resp != null && !string.IsNullOrEmpty(resp.error))
                         ? resp.error
-                        : "Không đủ Thỏi Vàng / Kim Cương hoặc không kết nối được máy chủ Ấp Pet!";
-                    onResult?.Invoke(false, err, CachedTopup != null ? CachedTopup.thoiVang : 0, CachedTopup != null ? CachedTopup.diamondBalance : 0);
+                        : "Không đủ tiền tệ (Ngọc / Vàng / Coin) hoặc không kết nối được máy chủ Ấp Pet!";
+                    onResult?.Invoke(false, err, resp);
                 }
             }
         }
@@ -431,12 +466,16 @@ namespace MubiPokemonUI
 
         private static void ApplyLiveOverridesToRuntime(LiveGameConfig cfg)
         {
-            // 1. Hot-patch Evolution Requirements & Boss/Arena/Egg Rules
+            // 1. Hot-patch Evolution Requirements & Starter Pokémon
             if (cfg.progression != null)
             {
                 PokePetProgressStore.ReqBaChuLive = Mathf.Max(1, cfg.progression.reqBaChu);
                 PokePetProgressStore.ReqCongHuongLive = Mathf.Max(1, cfg.progression.reqCongHuong);
                 PokePetProgressStore.ReqDynamaxLive = Mathf.Max(1, cfg.progression.reqDynamax);
+            }
+            if (cfg.starterPetSlugs != null && cfg.starterPetSlugs.Length > 0)
+            {
+                PokePetProgressStore.ApplyLiveStarterPets(cfg.starterPetSlugs);
             }
 
             // 2. Hot-patch Pokémon Stats & 4 Skills across DragonHeraPetUI.Roster & PokeMonPetSkillsDB!
