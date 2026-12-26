@@ -26,9 +26,10 @@ namespace MubiPokemonUI
 
         private DockButtonDef[] _buttons;
         private Texture2D[] _cachedIcons;
-        private Texture2D[] _cachedEmblemDiscs;
+        private Texture2D _assistantIcon;
         private GUIStyle _labelStyle;
         private GUIStyle _labelShadowStyle;
+        private GUIStyle _speedBadgeStyle;
         private bool _stylesReady;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -69,6 +70,7 @@ namespace MubiPokemonUI
             EnsureController<PokeArena25DController>("PokeArena25D_Controller");
             EnsureController<PokeDaiChienEventUI>("PokeDaiChienEventUI_Host");
             EnsureController<PokeMonHeroFusion3DController>("PokeMonHeroFusion3D_Host");
+            PokeAssistantUI.Ensure();
         }
 
         private static T EnsureController<T>(string objName) where T : MonoBehaviour
@@ -84,69 +86,19 @@ namespace MubiPokemonUI
         {
             _buttons = new DockButtonDef[]
             {
-                new DockButtonDef { label = "Pet 7-Tab",  resIconPath = "Pokedex/UI/pdx_btn_pokeball_gold", fallbackKind = "pokeball", accentColor = new Color(0.16f, 0.62f, 0.98f), onClick = () => OpenPet7Tab(0) },
-                new DockButtonDef { label = "Trứng Pet",  resIconPath = "Pokedex/UI/pdx_badge_synergy",     fallbackKind = "egg",      accentColor = new Color(0.96f, 0.56f, 0.14f), onClick = OpenPetChest },
-                new DockButtonDef { label = "Đấu 3v3",    resIconPath = "Pokedex/BagIcons/item_25",         fallbackKind = "swords",   accentColor = new Color(0.92f, 0.24f, 0.36f), onClick = OpenArena3v3 },
-                new DockButtonDef { label = "Sự Kiện",    resIconPath = "Pokedex/BagIcons/item_30",         fallbackKind = "gift",     accentColor = new Color(0.76f, 0.32f, 0.96f), onClick = OpenEvents },
-                new DockButtonDef { label = "Hành Trang", resIconPath = "Pokedex/BagIcons/item_01",         fallbackKind = "bag",      accentColor = new Color(0.18f, 0.78f, 0.44f), onClick = OpenBag },
-                new DockButtonDef { label = "Theo Phụ",   resIconPath = "Pokedex/UI/pdx_badge_overlord",    fallbackKind = "star",     accentColor = new Color(1.00f, 0.80f, 0.16f), onClick = ToggleCompanionQuick }
+                new DockButtonDef { label = "Pet 7-Tab",  resIconPath = "UI/Icons/ico_pet7tab",    fallbackKind = "pokeball", accentColor = new Color(0.16f, 0.62f, 0.98f), onClick = () => OpenPet7Tab(0) },
+                new DockButtonDef { label = "Trứng Pet",  resIconPath = "UI/Icons/ico_egg_gacha",  fallbackKind = "egg",      accentColor = new Color(0.96f, 0.56f, 0.14f), onClick = OpenPetChest },
+                new DockButtonDef { label = "Đấu 3v3",    resIconPath = "UI/Icons/ico_arena_3v3",  fallbackKind = "swords",   accentColor = new Color(0.92f, 0.24f, 0.36f), onClick = OpenArena3v3 },
+                new DockButtonDef { label = "Sự Kiện",    resIconPath = "UI/Icons/ico_event_gift", fallbackKind = "gift",     accentColor = new Color(0.76f, 0.32f, 0.96f), onClick = OpenEvents },
+                new DockButtonDef { label = "Hành Trang", resIconPath = "UI/Icons/ico_backpack",   fallbackKind = "bag",      accentColor = new Color(0.18f, 0.78f, 0.44f), onClick = OpenBag },
+                new DockButtonDef { label = "Theo Phụ",   resIconPath = "UI/Icons/ico_follow_pet", fallbackKind = "star",     accentColor = new Color(1.00f, 0.80f, 0.16f), onClick = ToggleCompanionQuick }
             };
 
             _cachedIcons = new Texture2D[_buttons.Length];
-            _cachedEmblemDiscs = new Texture2D[_buttons.Length];
             for (int i = 0; i < _buttons.Length; i++)
-            {
                 _cachedIcons[i] = PokeUiIconHelper.GetIconTexture(_buttons[i].resIconPath, _buttons[i].fallbackKind, _buttons[i].accentColor);
-                _cachedEmblemDiscs[i] = BuildGlossyCircleEmblem(64, _buttons[i].accentColor);
-            }
-        }
 
-        /// <summary>
-        /// Builds a soft, glossy Dragon Hera-style circular emblem backing (zero hard square border!).
-        /// Cached once in Awake().
-        /// </summary>
-        private static Texture2D BuildGlossyCircleEmblem(int sz, Color accent)
-        {
-            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
-            {
-                filterMode = FilterMode.Bilinear,
-                wrapMode = TextureWrapMode.Clamp
-            };
-            var px = new Color[sz * sz];
-            float c = (sz - 1) * 0.5f;
-            Color darkCore = new Color(0.05f, 0.11f, 0.24f, 0.84f);
-            Color topGloss = Color.Lerp(accent, Color.white, 0.45f);
-
-            for (int y = 0; y < sz; y++)
-            {
-                for (int x = 0; x < sz; x++)
-                {
-                    float dx = (x - c) / c;
-                    float dy = (y - c) / c;
-                    float r = Mathf.Sqrt(dx * dx + dy * dy);
-                    if (r > 1.0f) { px[y * sz + x] = Color.clear; continue; }
-
-                    // Soft outer drop shadow + subtle glowing rim, NO thick harsh ring
-                    if (r > 0.88f)
-                    {
-                        float a = Mathf.Clamp01((1.0f - r) / 0.12f) * 0.35f;
-                        px[y * sz + x] = new Color(0f, 0f, 0f, a);
-                        continue;
-                    }
-
-                    float tGrad = Mathf.Clamp01((dy + 0.88f) / 1.76f);
-                    Color col = Color.Lerp(darkCore, Color.Lerp(darkCore, accent, 0.55f), tGrad);
-
-                    // Top crescent specular highlight like Dragon Hera circular emblems
-                    float spec = Mathf.Exp(-Mathf.Pow((dy - 0.42f) * 3.8f, 2f)) * Mathf.Clamp01(1f - Mathf.Abs(dx) * 1.15f);
-                    col = Color.Lerp(col, topGloss, spec * 0.38f);
-                    col.a = 0.88f;
-                    px[y * sz + x] = col;
-                }
-            }
-            tex.SetPixels(px);
-            tex.Apply();
-            return tex;
+            _assistantIcon = PokeUiIconHelper.GetIconTexture("UI/Icons/ico_assistant", "star", new Color(0.20f, 0.82f, 1.00f));
         }
 
         private void EnsureGuiStyles()
@@ -160,10 +112,13 @@ namespace MubiPokemonUI
                 wordWrap = false,
                 clipping = TextClipping.Overflow
             };
-            _labelStyle.normal.textColor = Color.white;
+            _labelStyle.normal.textColor = new Color(1f, 0.98f, 0.90f, 1f);
 
             _labelShadowStyle = new GUIStyle(_labelStyle);
-            _labelShadowStyle.normal.textColor = new Color(0f, 0f, 0f, 0.92f);
+            _labelShadowStyle.normal.textColor = new Color(0f, 0f, 0f, 0.95f);
+
+            _speedBadgeStyle = new GUIStyle(_labelStyle);
+            _speedBadgeStyle.normal.textColor = new Color(0.32f, 1.0f, 0.56f, 1f);
         }
 
         private void Update()
@@ -182,48 +137,52 @@ namespace MubiPokemonUI
 
             EnsureGuiStyles();
 
+            Color prevGuiColor = GUI.color;
+            GUI.color = Color.white;
+
             float scale = Mathf.Clamp(Screen.height / 720f, 0.72f, 2.2f);
-            float itemSize = 54f * scale;
-            float spacing = 10f * scale;
-            float marginRight = 14f * scale;
-            float marginTop = 10f * scale;
+            // Leave full clearance on the far top-right (104*scale) so NRO's orange round Chat button is NEVER covered!
+            float marginRight = 104f * scale;
+            float marginTop = 8f * scale;
+            float itemSize = 50f * scale;
+            float spacing = 8f * scale;
             float labelH = 18f * scale;
 
             int count = _buttons.Length;
             float totalW = count * itemSize + (count - 1) * spacing;
+            float maxAllowedW = Mathf.Max(220f * scale, Screen.width - marginRight - 320f * scale);
+            if (totalW > maxAllowedW)
+            {
+                float ratio = maxAllowedW / totalW;
+                itemSize *= ratio;
+                spacing *= ratio;
+                totalW = maxAllowedW;
+            }
+
             float startX = Screen.width - totalW - marginRight;
 
-            _labelStyle.fontSize = Mathf.Max(10, Mathf.RoundToInt(11.5f * scale));
+            _labelStyle.fontSize = Mathf.Max(10, Mathf.RoundToInt(11.0f * scale));
             _labelShadowStyle.fontSize = _labelStyle.fontSize;
+            _speedBadgeStyle.fontSize = _labelStyle.fontSize;
 
             for (int i = 0; i < count; i++)
             {
                 float bx = startX + i * (itemSize + spacing);
                 float by = marginTop;
                 Rect hitRect = new Rect(bx, by, itemSize, itemSize + labelH);
-                Rect discRect = new Rect(bx, by, itemSize, itemSize);
+                Rect iconRect = new Rect(bx, by, itemSize, itemSize);
 
-                // Floating glossy circular emblem (NO square box!)
-                if (_cachedEmblemDiscs[i] != null)
-                    GUI.DrawTexture(discRect, _cachedEmblemDiscs[i], ScaleMode.ScaleToFit, true);
-
-                // Crisp borderless game icon inside emblem
+                // Crisp borderless AAA hand-painted game icon directly (zero ugly square box or dull backing disc!)
                 if (_cachedIcons[i] != null)
-                {
-                    float pad = itemSize * 0.14f;
-                    Rect iconRect = new Rect(bx + pad, by + pad, itemSize - pad * 2f, itemSize - pad * 2f);
                     GUI.DrawTexture(iconRect, _cachedIcons[i], ScaleMode.ScaleToFit, true);
-                }
 
-                // Dragon Hera crisp dark-outlined floating text below icon
+                // Crisp dark-outlined floating label below icon
                 string lbl = (i == 5)
                     ? (PokePetProgressStore.IsCompanionFollowing ? "Theo: BẬT" : "Theo: TẮT")
                     : _buttons[i].label;
-                Rect lblRect = new Rect(bx - 10f * scale, by + itemSize - 2f * scale, itemSize + 20f * scale, labelH);
-                GUI.Label(new Rect(lblRect.x + 1.2f, lblRect.y + 1.2f, lblRect.width, lblRect.height), lbl, _labelShadowStyle);
-                GUI.Label(lblRect, lbl, _labelStyle);
+                Rect lblRect = new Rect(bx - 12f * scale, by + itemSize - 2f * scale, itemSize + 24f * scale, labelH);
+                DrawOutlinedLabel(lblRect, lbl, _labelStyle);
 
-                // Invisible clean hit button so zero Unity grey box ever appears
                 if (GUI.Button(hitRect, GUIContent.none, GUIStyle.none))
                 {
                     PokeUiIconHelper.SuppressNroPointerAndChat(0.35f);
@@ -232,6 +191,38 @@ namespace MubiPokemonUI
                     if (Event.current != null) Event.current.Use();
                 }
             }
+
+            // Left-side floating "Trợ Lý" Auto & Speed button cleanly below HP/KI bar!
+            float astSize = 54f * scale;
+            float astX = 12f * scale;
+            float astY = 114f * scale;
+            Rect astHitRect = new Rect(astX, astY, astSize, astSize + labelH);
+            Rect astIconRect = new Rect(astX, astY, astSize, astSize);
+            if (_assistantIcon != null)
+                GUI.DrawTexture(astIconRect, _assistantIcon, ScaleMode.ScaleToFit, true);
+
+            bool fast = PokeAssistantUI.GameSpeedMultiplier > 1.05f;
+            string astLbl = fast ? $"Trợ Lý x{PokeAssistantUI.GameSpeedMultiplier:0.#}" : "Trợ Lý";
+            Rect astLblRect = new Rect(astX - 10f * scale, astY + astSize - 2f * scale, astSize + 20f * scale, labelH);
+            DrawOutlinedLabel(astLblRect, astLbl, fast ? _speedBadgeStyle : _labelStyle);
+
+            if (GUI.Button(astHitRect, GUIContent.none, GUIStyle.none))
+            {
+                PokeUiIconHelper.SuppressNroPointerAndChat(0.35f);
+                PokeAssistantUI.Open();
+                if (Event.current != null) Event.current.Use();
+            }
+
+            GUI.color = prevGuiColor;
+        }
+
+        private void DrawOutlinedLabel(Rect r, string text, GUIStyle fgStyle)
+        {
+            GUI.Label(new Rect(r.x - 1f, r.y, r.width, r.height), text, _labelShadowStyle);
+            GUI.Label(new Rect(r.x + 1f, r.y, r.width, r.height), text, _labelShadowStyle);
+            GUI.Label(new Rect(r.x, r.y - 1f, r.width, r.height), text, _labelShadowStyle);
+            GUI.Label(new Rect(r.x, r.y + 1.2f, r.width, r.height), text, _labelShadowStyle);
+            GUI.Label(r, text, fgStyle);
         }
 
         private void OpenPet7Tab(int startTab)

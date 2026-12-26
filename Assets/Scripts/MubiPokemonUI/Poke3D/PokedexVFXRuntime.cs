@@ -311,13 +311,16 @@ namespace PokeMaster.UI
             var created = new List<ParticleSystem>();
             if (modelRoot == null) return created;
 
+            // Normal state (form == 0, chưa tiến hoá): keep Pokémon 100% clean without Overlord/Synergy/Dynamax auras or floating dark shards!
+            bool isNormalForm = string.IsNullOrEmpty(rarity) || string.Equals(rarity, "Normal", StringComparison.OrdinalIgnoreCase);
+            if (isNormalForm) return created;
+
             _currentBodyHeightFactor = ComputeBodyHeightFactor(modelRoot, holderRoot);
             float modelScale = Mathf.Max(0.05f, modelRoot.localScale.x);
             float modelRadius = 0.95f / modelScale;
             bool isDynamax = string.Equals(rarity, "Dynamax", StringComparison.OrdinalIgnoreCase);
             bool isResonantPokemon = string.Equals(rarity, "Synergy", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(baseTier, "synergy", StringComparison.OrdinalIgnoreCase) ||
-                (!string.IsNullOrEmpty(modelKey) && modelKey.IndexOf("GM", StringComparison.OrdinalIgnoreCase) >= 0);
+                string.Equals(baseTier, "synergy", StringComparison.OrdinalIgnoreCase);
 
             bool hasSynergyGround = false;
             bool hasDynamax = false;

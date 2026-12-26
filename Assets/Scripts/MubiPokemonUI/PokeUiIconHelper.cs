@@ -30,6 +30,7 @@ namespace MubiPokemonUI
                 || PokeMonPetChestUI.IsOpen
                 || EventModalUI.IsAnyOpen
                 || PokeMonCharSelectUI.IsOpen
+                || PokeAssistantUI.IsOpen
                 || PokeNroRuntimeBootstrap.IsPetModalOpen;
         }
 
@@ -73,6 +74,10 @@ namespace MubiPokemonUI
                     if (openingModalKey != "PokeMonCharSelectUI" && PokeMonCharSelectUI.IsOpen)
                     {
                         PokeMonCharSelectUI.Close();
+                    }
+                    if (openingModalKey != "PokeAssistantUI" && PokeAssistantUI.IsOpen)
+                    {
+                        PokeAssistantUI.Close();
                     }
                     if (openingModalKey != "PokePet7Tab" && PokeNroRuntimeBootstrap.IsPetModalOpen)
                     {

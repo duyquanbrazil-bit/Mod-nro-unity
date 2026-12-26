@@ -230,16 +230,51 @@ namespace MubiPokemonUI
             set { EnsureStarterInit(); PlayerPrefs.SetInt(PFX + "ARENA_PTS", Mathf.Max(0, value)); PlayerPrefs.Save(); }
         }
 
-        // === TAB 1: THUỘC TÍNH (LEVEL + STARS) ===
-        public static int GetLevel(string slug) => Mathf.Clamp(PlayerPrefs.GetInt(PFX + "LV_" + slug, 10), 1, 100);
+        // === TAB 1: THUỘC TÍNH (LEVEL + STARS — BẮT BUỘC TIẾN HOÁ TRƯỚC KHI THĂNG CẤP!) ===
+        public static int GetLevel(string slug) => Mathf.Clamp(PlayerPrefs.GetInt(PFX + "LV_" + slug, 10), 1, 120);
         public static int GetStars(string slug) => Mathf.Clamp(PlayerPrefs.GetInt(PFX + "ST_" + slug, 0), 0, 10);
         public static int GetForm(string slug) => Mathf.Clamp(PlayerPrefs.GetInt(PFX + "FM_" + slug, 0), 0, 3);
+
+        public static int GetMaxLevelForForm(int form)
+        {
+            switch (form)
+            {
+                case 0: return 10;   // Trạng thái Thường: chưa mở khóa thăng cấp
+                case 1: return 50;   // Sau khi tiến hoá Bá Chủ: mở tối đa Lv.50
+                case 2: return 80;   // Sau khi tiến hoá Cộng Hưởng: mở tối đa Lv.80
+                default: return 120; // Sau khi tiến hoá Cực Đại Dynamax: mở tối đa Lv.120
+            }
+        }
+
+        public static int GetMaxStarsForForm(int form)
+        {
+            switch (form)
+            {
+                case 0: return 0;   // Trạng thái Thường: chưa mở khóa đột phá
+                case 1: return 3;   // Bá Chủ: mở tối đa 3★
+                case 2: return 6;   // Cộng Hưởng: mở tối đa 6★
+                default: return 10; // Cực Đại Dynamax: mở tối đa 10★
+            }
+        }
 
         public static bool TryUpgradeLevel(string slug, out string msg)
         {
             EnsureStarterInit();
+            int fm = GetForm(slug);
+            if (fm < 1)
+            {
+                msg = "🔒 Chưa tiến hoá! Phải Tiến Hoá lên BÁ CHỦ (Tab Tiến Hoá) trước mới có thể Thăng Cấp!";
+                return false;
+            }
             int lv = GetLevel(slug);
-            if (lv >= 100) { msg = "Pet đã đạt cấp tối đa Lv.100!"; return false; }
+            int maxLv = GetMaxLevelForForm(fm);
+            if (lv >= maxLv)
+            {
+                msg = fm >= 3
+                    ? $"Pet đã đạt cấp tối đa Lv.{maxLv}!"
+                    : $"Đã đạt giới hạn Lv.{maxLv} của bậc {GetFormLabel(fm)}! Hãy Tiến Hoá lên bậc tiếp theo để mở giới hạn cấp!";
+                return false;
+            }
             int cost = 2 + (lv / 20);
             if (ExpStones < cost)
             {
@@ -247,18 +282,31 @@ namespace MubiPokemonUI
                 return false;
             }
             ExpStones -= cost;
-            int nextLv = Mathf.Min(100, lv + 5);
+            int nextLv = Mathf.Min(maxLv, lv + 5);
             PlayerPrefs.SetInt(PFX + "LV_" + slug, nextLv);
             PlayerPrefs.Save();
-            msg = $"Nâng cấp Lv.{lv} → Lv.{nextLv} (-{cost} Đá EXP)!";
+            msg = $"Nâng cấp Lv.{lv} → Lv.{nextLv}/{maxLv} (-{cost} Đá EXP)!";
             return true;
         }
 
         public static bool TryBreakthroughStar(string slug, out string msg)
         {
             EnsureStarterInit();
+            int fm = GetForm(slug);
+            if (fm < 1)
+            {
+                msg = "🔒 Chưa tiến hoá! Phải Tiến Hoá lên BÁ CHỦ (Tab Tiến Hoá) trước mới có thể Đột Phá Sao!";
+                return false;
+            }
             int st = GetStars(slug);
-            if (st >= 10) { msg = "Pet đã đạt tối đa 10 ★!"; return false; }
+            int maxSt = GetMaxStarsForForm(fm);
+            if (st >= maxSt)
+            {
+                msg = fm >= 3
+                    ? $"Pet đã đạt tối đa {maxSt} ★!"
+                    : $"Đã đạt giới hạn {maxSt} ★ của bậc {GetFormLabel(fm)}! Hãy Tiến Hoá lên bậc tiếp theo để mở giới hạn Sao!";
+                return false;
+            }
             int cost = 5 + st * 3;
             if (ExpStones < cost)
             {
@@ -269,7 +317,7 @@ namespace MubiPokemonUI
             int nextSt = st + 1;
             PlayerPrefs.SetInt(PFX + "ST_" + slug, nextSt);
             PlayerPrefs.Save();
-            msg = $"Đột phá thành công {nextSt} ★ (-{cost} Đá EXP)!";
+            msg = $"Đột phá thành công {nextSt}/{maxSt} ★ (-{cost} Đá EXP)!";
             return true;
         }
 

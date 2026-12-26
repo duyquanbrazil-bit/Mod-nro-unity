@@ -72,20 +72,36 @@ namespace MubiPokemonUI
             lrt.offsetMin = Vector2.zero; lrt.offsetMax = Vector2.zero;
         }
 
+        private bool _hasEnteredGame = false;
+
         void Update()
         {
-            bool inGame = false;
+            bool onLoginOrServer = false;
             bool isCreateChar = false;
             try
             {
-                inGame = (GameCanvas.currentScreen != null && GameScr.instance != null && GameCanvas.currentScreen == GameScr.instance);
-                isCreateChar = (GameCanvas.currentScreen != null && CreateCharScr.instance != null && GameCanvas.currentScreen == CreateCharScr.instance);
+                var scr = GameCanvas.currentScreen;
+                if (scr != null)
+                {
+                    if (GameScr.instance != null && scr == GameScr.instance)
+                        _hasEnteredGame = true;
+                    else if (scr is LoginScr || scr is ServerListScreen || scr is ServerScr)
+                    {
+                        _hasEnteredGame = false;
+                        onLoginOrServer = true;
+                    }
+                    else if (CreateCharScr.instance != null && scr == CreateCharScr.instance)
+                    {
+                        _hasEnteredGame = false;
+                        isCreateChar = true;
+                    }
+                }
             }
             catch { }
 
             if (_bgImage != null)
             {
-                Texture2D target = inGame ? (_mapSkyBg != null ? _mapSkyBg : _loginBg) : _loginBg;
+                Texture2D target = _hasEnteredGame ? (_mapSkyBg != null ? _mapSkyBg : _loginBg) : _loginBg;
                 if (target != null)
                 {
                     if (_bgImage.texture != target) _bgImage.texture = target;
@@ -98,7 +114,7 @@ namespace MubiPokemonUI
             }
             if (_logoImage != null)
             {
-                bool showLogo = !inGame && !isCreateChar && _logoTex != null && !PokeUiIconHelper.IsAnyPokemonModalOpen();
+                bool showLogo = !_hasEnteredGame && onLoginOrServer && !isCreateChar && _logoTex != null && !PokeUiIconHelper.IsAnyPokemonModalOpen();
                 if (_logoImage.gameObject.activeSelf != showLogo) _logoImage.gameObject.SetActive(showLogo);
             }
         }

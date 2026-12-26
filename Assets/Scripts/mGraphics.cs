@@ -343,7 +343,10 @@ public class mGraphics
 		{
 			GUI.BeginGroup(new Rect(num3, num4, num5, num6));
 		}
+		Color prevGuiCol = GUI.color;
+		GUI.color = Color.white;
 		GUI.DrawTexture(new Rect(x - num3, y - num4, w, h), texture2D);
+		GUI.color = prevGuiCol;
 		if (isClip)
 		{
 			GUI.EndGroup();
@@ -358,7 +361,7 @@ public class mGraphics
 		b = (float)num / 256f;
 		g = (float)num2 / 256f;
 		r = (float)num3 / 256f;
-		a = 255f;
+		a = 1f;
 	}
 
 	public void setColor(Color color)
@@ -969,6 +972,7 @@ public class mGraphics
 		isTranslate = false;
 		translateX = 0;
 		translateY = 0;
+		GUI.color = Color.white;
 	}
 
 	public Rect intersectRect(Rect r1, Rect r2)
@@ -1016,7 +1020,7 @@ public class mGraphics
 
 	public void drawImageScale(Image image, int x, int y, int w, int h, int tranform)
 	{
-		GUI.color = Color.red;
+		GUI.color = Color.white;
 		x *= zoomLevel;
 		y *= zoomLevel;
 		w *= zoomLevel;

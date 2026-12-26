@@ -918,19 +918,19 @@ namespace PokeMaster.UI
                 if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
             }
 
-            // Authentic UPK state shading (HO_Base_Mat_2S_RimLight & HO_Base_Mat_2S_RimLight_Red for Dynamax / Overlord / Synergy!)
-            bool isDynamax = string.Equals(rarity, "Dynamax", StringComparison.OrdinalIgnoreCase);
-            bool isSynergy = string.Equals(rarity, "Synergy", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(baseTier, "synergy", StringComparison.OrdinalIgnoreCase) ||
-                (!string.IsNullOrEmpty(modelKey) && modelKey.IndexOf("GM", StringComparison.OrdinalIgnoreCase) >= 0);
-            bool isOverlord = string.Equals(rarity, "OverLoad", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(baseTier, "overlord", StringComparison.OrdinalIgnoreCase) ||
-                (!string.IsNullOrEmpty(modelKey) && modelKey.IndexOf("BZ", StringComparison.OrdinalIgnoreCase) >= 0);
+            // Authentic UPK state shading ONLY when Pokémon has evolved (OverLoad / Synergy / Dynamax)!
+            // Normal state (form == 0: rarity == "" or "Normal") stays 100% clean natural Pokémon shading.
+            bool isNormalForm = string.IsNullOrEmpty(rarity) || string.Equals(rarity, "Normal", StringComparison.OrdinalIgnoreCase);
+            bool isDynamax = !isNormalForm && string.Equals(rarity, "Dynamax", StringComparison.OrdinalIgnoreCase);
+            bool isSynergy = !isNormalForm && (string.Equals(rarity, "Synergy", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(baseTier, "synergy", StringComparison.OrdinalIgnoreCase));
+            bool isOverlord = !isNormalForm && (string.Equals(rarity, "OverLoad", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(baseTier, "overlord", StringComparison.OrdinalIgnoreCase));
 
             Color baseTint = Color.white;
             Color rimCol = new Color(0.72f, 0.90f, 1.0f, 1.0f);
             float rimPow = 3.2f;
-            float rimStr = 0.16f;
+            float rimStr = isNormalForm ? 0.08f : 0.16f;
             Color groundGlowCol = Color.black;
             float groundGlowStr = 0f;
 

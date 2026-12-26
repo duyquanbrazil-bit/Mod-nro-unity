@@ -53,9 +53,9 @@ namespace MubiPokemonUI
         {
             // === 16 HUYỀN THOẠI CHỦ LỰC (100% ĐÚNG TÊN & ĐÚNG MODEL 3D) ===
             P("arceus_st",      "Arceus Sáng Thế",      "THẦN THOẠI", "Light",    "Dragon",   new Color(1.00f,0.86f,0.22f), "0019_HT_M_AErZhouSi_WuShuXing",   "0182_HT_M_GMAErZhouSi_WuShuXing", "0182_HT_M_GMAErZhouSi_WuShuXing", "0272_HT_M_JDGMAErZhouSi_WuShuXing", 2400,2200,2100,1950),
-            P("sword_king",     "Vua Kiếm Zacian",      "CỰC ĐẠI",    "Fairy",    "Steel",    new Color(0.24f,0.85f,1.00f), "0300_HT_M_JianZhiWang",           "0300_HT_M_JianZhiWang",           "0257_HT_M_JDBZJianZhiWang",       "0257_HT_M_JDBZJianZhiWang",         2150,2350,1850,2200),
-            P("shield_king",    "Vua Khiên Zamazenta",  "CỰC ĐẠI",    "Fighting", "Steel",    new Color(1.00f,0.34f,0.44f), "0176_HT_M_DunZhiWang",            "0176_HT_M_DunZhiWang",            "0253_HT_M_JDBZDunZhiWang",        "0253_HT_M_JDBZDunZhiWang",          2500,1900,2450,1800),
-            P("hoopa",          "Hoopa Giải Phóng",     "CỘNG HƯỞNG", "Psychic",  "Dark",     new Color(0.84f,0.36f,1.00f), "0075_HT_M_BZHuPaJieFang",         "0075_HT_M_BZHuPaJieFang",         "0075_HT_M_BZHuPaJieFang",         "0075_HT_M_BZHuPaJieFang",           2100,2280,1750,2050),
+            P("sword_king",     "Vua Kiếm Zacian",      "CỰC ĐẠI",    "Fairy",    "Steel",    new Color(0.24f,0.85f,1.00f), "0133_HT_M_CangXiang",             "0300_HT_M_JianZhiWang",           "0257_HT_M_JDBZJianZhiWang",       "0257_HT_M_JDBZJianZhiWang",         2150,2350,1850,2200),
+            P("shield_king",    "Vua Khiên Zamazenta",  "CỰC ĐẠI",    "Fighting", "Steel",    new Color(1.00f,0.34f,0.44f), "0496_HT_M_ZangMaRanTe",           "0176_HT_M_DunZhiWang",            "0253_HT_M_JDBZDunZhiWang",        "0253_HT_M_JDBZDunZhiWang",          2500,1900,2450,1800),
+            P("hoopa",          "Hoopa Giải Phóng",     "CỘNG HƯỞNG", "Psychic",  "Dark",     new Color(0.84f,0.36f,1.00f), "0236_HT_M_HuPa",                  "0075_HT_M_BZHuPaJieFang",         "0075_HT_M_BZHuPaJieFang",         "0075_HT_M_BZHuPaJieFang",           2100,2280,1750,2050),
             P("dialga",         "Dialga Thời Gian",     "CỘNG HƯỞNG", "Steel",    "Dragon",   new Color(0.32f,0.68f,1.00f), "0167_HT_M_DiYaLuKa",              "0190_HT_M_GMDiYaLuKa",            "0190_HT_M_GMDiYaLuKa",            "0190_HT_M_GMDiYaLuKa",              2300,2100,2250,1750),
             P("palkia",         "Palkia Không Gian",    "CỘNG HƯỞNG", "Water",    "Dragon",   new Color(0.95f,0.44f,0.86f), "0399_HT_M_PaLuQiYa",              "0203_HT_M_GMPaLuQiYa",            "0203_HT_M_GMPaLuQiYa",            "0203_HT_M_GMPaLuQiYa",              2180,2260,1920,1980),
             P("giratina",       "Giratina Phản Thế",    "CỘNG HƯỞNG", "Ghost",    "Dragon",   new Color(0.66f,0.38f,0.92f), "0404_HT_M_QiLaDiNa",              "0204_HT_M_GMQiYuanQiLaDiNa",      "0204_HT_M_GMQiYuanQiLaDiNa",      "0204_HT_M_GMQiYuanQiLaDiNa",        2450,2150,2100,1820),
@@ -63,21 +63,21 @@ namespace MubiPokemonUI
             P("raikou",         "Raikou Lôi Thú",       "CỘNG HƯỞNG", "Electric", "",         new Color(1.00f,0.84f,0.18f), "upk_2537986833_HT_M_LeiGong",     "0198_HT_M_GMLeiGong",             "0198_HT_M_GMLeiGong",             "0198_HT_M_GMLeiGong",               1950,2120,1760,2320),
             P("zeraora",        "Zeraora Điện Quang",   "CỘNG HƯỞNG", "Electric", "",         new Color(1.00f,0.92f,0.24f), "0304_HT_M_JieLaAoLa",             "0195_HT_M_GMJieLaAoLa",           "0195_HT_M_GMJieLaAoLa",           "0195_HT_M_GMJieLaAoLa",             1920,2280,1720,2480),
             P("tapu_koko",      "Tapu Koko Hộ Thần",    "CỘNG HƯỞNG", "Electric", "Fairy",    new Color(1.00f,0.72f,0.20f), "upk_834859284_HT_M_KaPuMingMing", "0196_HT_M_GMKaPuMingMing",        "0196_HT_M_GMKaPuMingMing",        "0196_HT_M_GMKaPuMingMing",          1900,2060,1800,2380),
-            P("dusk_necrozma",  "Dusk Mane Necrozma",   "BÁ CHỦ",     "Psychic",  "Steel",    new Color(1.00f,0.60f,0.18f), "0411_HT_M_RiShiNaiKeLuoZiMa",     "0411_HT_M_RiShiNaiKeLuoZiMa",     "0411_HT_M_RiShiNaiKeLuoZiMa",     "0307_HT_M_JiuJiNaiKeLuoZiMa",       2220,2300,2050,1840),
-            P("dawn_necrozma",  "Dawn Wings Necrozma",  "BÁ CHỦ",     "Psychic",  "Ghost",    new Color(0.42f,0.58f,1.00f), "0495_HT_M_YueShiNaiKeLuoZiMa",    "0495_HT_M_YueShiNaiKeLuoZiMa",    "0495_HT_M_YueShiNaiKeLuoZiMa",    "0307_HT_M_JiuJiNaiKeLuoZiMa",       2180,2320,1920,1880),
-            P("ultra_necrozma", "Ultra Necrozma",       "THẦN THOẠI", "Psychic",  "Dragon",   new Color(1.00f,0.94f,0.40f), "0307_HT_M_JiuJiNaiKeLuoZiMa",     "0307_HT_M_JiuJiNaiKeLuoZiMa",     "0307_HT_M_JiuJiNaiKeLuoZiMa",     "0307_HT_M_JiuJiNaiKeLuoZiMa",       2320,2480,1960,2360),
+            P("dusk_necrozma",  "Dusk Mane Necrozma",   "BÁ CHỦ",     "Psychic",  "Steel",    new Color(1.00f,0.60f,0.18f), "0395_HT_M_NaiKeLuoZiMa",          "0411_HT_M_RiShiNaiKeLuoZiMa",     "0411_HT_M_RiShiNaiKeLuoZiMa",     "0307_HT_M_JiuJiNaiKeLuoZiMa",       2220,2300,2050,1840),
+            P("dawn_necrozma",  "Dawn Wings Necrozma",  "BÁ CHỦ",     "Psychic",  "Ghost",    new Color(0.42f,0.58f,1.00f), "0395_HT_M_NaiKeLuoZiMa",          "0495_HT_M_YueShiNaiKeLuoZiMa",    "0495_HT_M_YueShiNaiKeLuoZiMa",    "0307_HT_M_JiuJiNaiKeLuoZiMa",       2180,2320,1920,1880),
+            P("ultra_necrozma", "Ultra Necrozma",       "THẦN THOẠI", "Psychic",  "Dragon",   new Color(1.00f,0.94f,0.40f), "0395_HT_M_NaiKeLuoZiMa",          "0411_HT_M_RiShiNaiKeLuoZiMa",     "0495_HT_M_YueShiNaiKeLuoZiMa",    "0307_HT_M_JiuJiNaiKeLuoZiMa",       2320,2480,1960,2360),
             P("black_kyurem",   "Black Kyurem",         "CỰC ĐẠI",    "Dragon",   "Ice",      new Color(0.30f,0.74f,1.00f), "0036_HT_M_AnHeiQiuLeiMu",         "0185_HT_M_GMAnHeiQiuLeiMu",       "0185_HT_M_GMAnHeiQiuLeiMu",       "0274_HT_M_JDGMAnHeiQiuLeiMu",       2360,2420,2020,1920),
             P("unova_kyurem",   "Unova Kyurem",         "BÁ CHỦ",     "Dragon",   "Ice",      new Color(0.44f,0.92f,1.00f), "0227_HT_M_HeZhongQiuLeiMu",       "0070_HT_M_BZHeZhongQiuLeiMu",     "0070_HT_M_BZHeZhongQiuLeiMu",     "0284_HT_M_JDGMYanBaiQiuLeiMu",      2340,2240,2040,1880),
 
             // === 16 SIÊU CẤP REPO (ĐÃ BỔ SUNG ĐỦ 100% PORTRAIT THẬT + ĐÚNG MODEL) ===
-            P("white_kyurem",   "White Kyurem",         "CỰC ĐẠI",    "Dragon",   "Fire",     new Color(1.00f,0.56f,0.22f), "0284_HT_M_JDGMYanBaiQiuLeiMu",    "0284_HT_M_JDGMYanBaiQiuLeiMu",    "0284_HT_M_JDGMYanBaiQiuLeiMu",    "0284_HT_M_JDGMYanBaiQiuLeiMu",      2340,2440,1980,1940),
+            P("white_kyurem",   "White Kyurem",         "CỰC ĐẠI",    "Dragon",   "Fire",     new Color(1.00f,0.56f,0.22f), "0227_HT_M_HeZhongQiuLeiMu",       "0284_HT_M_JDGMYanBaiQiuLeiMu",    "0284_HT_M_JDGMYanBaiQiuLeiMu",    "0284_HT_M_JDGMYanBaiQiuLeiMu",      2340,2440,1980,1940),
             P("ho_oh",          "Ho-Oh Phượng Vương",   "CỰC ĐẠI",    "Fire",     "Flying",   new Color(1.00f,0.48f,0.16f), "0276_HT_M_JDGMFengWang",          "0276_HT_M_JDGMFengWang",          "0276_HT_M_JDGMFengWang",          "0276_HT_M_JDGMFengWang",            2360,2260,2180,1960),
             P("koraidon",       "Koraidon Cổ Long",     "CỰC ĐẠI",    "Fighting", "Dragon",   new Color(0.98f,0.28f,0.22f), "0277_HT_M_JDGMGuLeDun",           "0277_HT_M_JDGMGuLeDun",           "0277_HT_M_JDGMGuLeDun",           "0277_HT_M_JDGMGuLeDun",             2260,2420,2080,2260),
             P("miraidon",       "Miraidon Tương Lai",   "CỰC ĐẠI",    "Electric", "Dragon",   new Color(0.45f,0.52f,1.00f), "0280_HT_M_JDGMMiLeDun",           "0280_HT_M_JDGMMiLeDun",           "0280_HT_M_JDGMMiLeDun",           "0280_HT_M_JDGMMiLeDun",             2240,2440,2020,2320),
             P("suicune",        "Suicune Thủy Quân",    "CỰC ĐẠI",    "Water",    "Ice",      new Color(0.24f,0.78f,1.00f), "0281_HT_M_JDGMShuiJun",           "0281_HT_M_JDGMShuiJun",           "0281_HT_M_JDGMShuiJun",           "0281_HT_M_JDGMShuiJun",             2320,1980,2340,1940),
             P("entei",          "Entei Viêm Đế",        "CỰC ĐẠI",    "Fire",     "",         new Color(1.00f,0.36f,0.14f), "0285_HT_M_JDGMYanDi",             "0285_HT_M_JDGMYanDi",             "0285_HT_M_JDGMYanDi",             "0285_HT_M_JDGMYanDi",               2280,2280,1980,2040),
             P("ceruledge",      "Ceruledge Nhẫn Quỷ",   "CỰC ĐẠI",    "Fire",     "Ghost",    new Color(0.58f,0.32f,1.00f), "0275_HT_M_JDGMCangYanRenGui",     "0275_HT_M_JDGMCangYanRenGui",     "0275_HT_M_JDGMCangYanRenGui",     "0275_HT_M_JDGMCangYanRenGui",       2020,2360,1860,2140),
-            P("zygarde",        "Zygarde 100% Trật Tự", "CỰC ĐẠI",    "Dragon",   "Grass",    new Color(0.24f,0.92f,0.45f), "0297_HT_M_JiGeErDeWanQuanTi",     "0297_HT_M_JiGeErDeWanQuanTi",     "0283_HT_M_JDGMYCJiGeErDeWanQuanTi","0283_HT_M_JDGMYCJiGeErDeWanQuanTi",2520,2240,2280,1980),
+            P("zygarde",        "Zygarde 100% Trật Tự", "CỰC ĐẠI",    "Dragon",   "Grass",    new Color(0.24f,0.92f,0.45f), "0491_HT_M_YuanChuangJiGeErDe50",  "0297_HT_M_JiGeErDeWanQuanTi",     "0283_HT_M_JDGMYCJiGeErDeWanQuanTi","0283_HT_M_JDGMYCJiGeErDeWanQuanTi",2520,2240,2280,1980),
             P("greninja",       "Ash-Greninja",         "CỘNG HƯỞNG", "Water",    "Dark",     new Color(0.18f,0.62f,1.00f), "0468_HT_M_XiaoZhiJiaHeRengWa",    "0468_HT_M_XiaoZhiJiaHeRengWa",    "0468_HT_M_XiaoZhiJiaHeRengWa",    "0468_HT_M_XiaoZhiJiaHeRengWa",      1960,2320,1740,2420),
             P("blaziken",       "Mega Blaziken",        "CỘNG HƯỞNG", "Fire",     "Fighting", new Color(1.00f,0.38f,0.14f), "0365_HT_M_MeGaHuoYanJi",          "0365_HT_M_MeGaHuoYanJi",          "0365_HT_M_MeGaHuoYanJi",          "0365_HT_M_MeGaHuoYanJi",            1980,2340,1760,2220),
             P("sceptile",       "Mega Sceptile",        "CỘNG HƯỞNG", "Grass",    "Dragon",   new Color(0.22f,0.88f,0.38f), "upk_3281383063_HT_M_MeGaXiYiWang","upk_3281383063_HT_M_MeGaXiYiWang","upk_3281383063_HT_M_MeGaXiYiWang","upk_3281383063_HT_M_MeGaXiYiWang",  1940,2240,1760,2360),
@@ -89,14 +89,14 @@ namespace MubiPokemonUI
 
             // === 27 HUYỀN THOẠI DRIVE ĐỢT 1 (100% ĐÚNG MODEL & PORTRAIT) ===
             P("pikachu",        "Pikachu Ash",          "CỰC ĐẠI",    "Electric", "",         new Color(1.00f,0.88f,0.14f), "pikachu",       "pikachu",       "pikachu_jd",    "pikachu_jd",     1920,2180,1720,2380),
-            P("charizard_x",    "Mega Charizard X",     "CỘNG HƯỞNG", "Fire",     "Dragon",   new Color(0.22f,0.68f,1.00f), "charizard_x",   "charizard_x",   "charizard_x",   "charizard_x",    2120,2380,1920,2140),
+            P("charizard_x",    "Mega Charizard X",     "CỘNG HƯỞNG", "Fire",     "Dragon",   new Color(0.22f,0.68f,1.00f), "charizard",     "charizard_x",   "charizard_x",   "charizard_x",    2120,2380,1920,2140),
             P("charizard",      "Charizard Hỏa Long",   "SSR",        "Fire",     "Flying",   new Color(1.00f,0.46f,0.14f), "charizard",     "charizard_x",   "charizard_x",   "charizard_x",    1920,2120,1740,2020),
             P("mewtwo_mega",    "Mega Mewtwo X",        "THẦN THOẠI", "Psychic",  "Fighting", new Color(0.76f,0.42f,1.00f), "mewtwo_mega",   "mewtwo_mega",   "mewtwo_armor",  "mewtwo_armor",   2320,2520,2040,2340),
             P("mewtwo_dark",    "Shadow Mewtwo X",      "CỰC ĐẠI",    "Psychic",  "Dark",     new Color(0.62f,0.22f,0.96f), "mewtwo_dark",   "mewtwo_dark",   "mewtwo_dark",   "mewtwo_dark",    2260,2560,1940,2380),
             P("mewtwo_armor",   "Armored Mewtwo",       "BÁ CHỦ",     "Psychic",  "Steel",    new Color(0.55f,0.68f,0.92f), "mewtwo_armor",  "mewtwo_armor",  "mewtwo_armor",  "mewtwo_armor",   2420,2320,2360,2040),
-            P("rayquaza_mega",  "Mega Rayquaza",        "THẦN THOẠI", "Dragon",   "Flying",   new Color(0.18f,0.92f,0.56f), "rayquaza_mega", "rayquaza_mega", "rayquaza_mega", "rayquaza_mega",  2360,2560,2040,2320),
+            P("rayquaza_mega",  "Mega Rayquaza",        "THẦN THOẠI", "Dragon",   "Flying",   new Color(0.18f,0.92f,0.56f), "rayquaza",      "rayquaza_mega", "rayquaza_mega", "rayquaza_mega",  2360,2560,2040,2320),
             P("rayquaza",       "Rayquaza Liệt Không",  "CỘNG HƯỞNG", "Dragon",   "Flying",   new Color(0.24f,0.84f,0.48f), "rayquaza",      "rayquaza_mega", "rayquaza_mega", "rayquaza_mega",  2180,2360,1880,2120),
-            P("groudon_bz",     "Primal Groudon",       "THẦN THOẠI", "Fire",     "Ground",   new Color(1.00f,0.30f,0.14f), "groudon_bz",    "groudon_bz",    "groudon_bz",    "groudon_bz",     2460,2480,2380,1860),
+            P("groudon_bz",     "Primal Groudon",       "THẦN THOẠI", "Fire",     "Ground",   new Color(1.00f,0.30f,0.14f), "groudon",       "groudon_bz",    "groudon_bz",    "groudon_bz",     2460,2480,2380,1860),
             P("groudon",        "Groudon Đại Địa",      "BÁ CHỦ",     "Ground",   "",         new Color(0.92f,0.36f,0.20f), "groudon",       "groudon_bz",    "groudon_bz",    "groudon_bz",     2280,2280,2180,1740),
             P("kyogre",         "Primal Kyogre",        "THẦN THOẠI", "Water",    "",         new Color(0.14f,0.58f,1.00f), "kyogre",        "kyogre",        "kyogre",        "kyogre",         2440,2460,2260,1900),
             P("eternatus",      "Eternatus Vô Cực",     "CỰC ĐẠI",    "Dragon",   "Dark",     new Color(0.88f,0.22f,0.68f), "eternatus",     "eternatus",     "eternatus",     "eternatus",      2560,2440,2160,2280),
@@ -156,7 +156,7 @@ namespace MubiPokemonUI
             P("thundurus",      "Thundurus Lôi Vân",    "BÁ CHỦ",     "Electric", "Flying",   new Color(0.36f,0.78f,1.00f), "thundurus",     "thundurus",     "thundurus",     "thundurus",      2040,2380,1880,2240),
             P("tornadus",       "Tornadus Phong Vân",   "BÁ CHỦ",     "Flying",   "",         new Color(0.34f,0.90f,0.58f), "tornadus",      "tornadus",      "tornadus",      "tornadus",       2060,2240,1960,2360),
             P("landorus",       "Landorus Thổ Vân",     "BÁ CHỦ",     "Ground",   "Flying",   new Color(0.98f,0.56f,0.22f), "landorus",      "landorus",      "landorus",      "landorus",       2180,2420,2040,2120),
-            P("gyarados_red",   "Mega Gyarados Đỏ",     "CỘNG HƯỞNG", "Water",    "Dark",     new Color(1.00f,0.24f,0.24f), "gyarados_red",  "gyarados_red",  "gyarados_red",  "gyarados_red",   2280,2420,2120,2020),
+            P("gyarados_red",   "Mega Gyarados Đỏ",     "CỘNG HƯỞNG", "Water",    "Dark",     new Color(1.00f,0.24f,0.24f), "gyarados",      "gyarados_red",  "gyarados_red",  "gyarados_red",   2280,2420,2120,2020),
             P("dark_dialga",    "Primal Dark Dialga",   "THẦN THOẠI", "Steel",    "Dragon",   new Color(0.48f,0.32f,1.00f), "dark_dialga",   "dark_dialga",   "dark_dialga",   "dark_dialga",    2460,2460,2380,1980),
             P("dark_hooh",      "Shadow Ho-Oh",         "THẦN THOẠI", "Fire",     "Dark",     new Color(0.92f,0.20f,0.34f), "dark_hooh",     "dark_hooh",     "dark_hooh",     "dark_hooh",      2440,2420,2280,2080),
             P("dark_lugia",     "Shadow Lugia XD001",   "THẦN THOẠI", "Dark",     "Psychic",  new Color(0.42f,0.36f,0.92f), "dark_lugia",    "dark_lugia",    "dark_lugia",    "dark_lugia",     2480,2320,2440,2140),
@@ -740,7 +740,7 @@ namespace MubiPokemonUI
             ol.effectColor = MubiTheme.GoldBorder; ol.effectDistance = new Vector2(1.5f, -1.5f);
             Label(lockBanner.transform,
                 $"<size=14><color=#FFD700>🔒 CHƯA SỞ HỮU {p.name.ToUpper()}</color></size>\n" +
-                $"<color=#DDEEFF>Quay Trứng bằng Thỏi Vàng (457) hoặc Kim Cương, Săn Boss rơi Đệ Tử, hoặc nhận Giftcode / Tích Nạp để mở khóa & nâng cấp!</color>",
+                $"<color=#DDEEFF>Quay Trứng bằng Ngọc, Vàng, Coin hoặc Thỏi Vàng, Săn Boss rơi Đệ Tử, hoặc nhận Giftcode / Tích Nạp để mở khóa & nâng cấp!</color>",
                 11, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
 
             // Base stats preview so players see why this Pokémon is worth pulling
@@ -773,26 +773,40 @@ namespace MubiPokemonUI
             int lv = PokePetProgressStore.GetLevel(p.slug);
             int st = PokePetProgressStore.GetStars(p.slug);
             int fm = PokePetProgressStore.GetForm(p.slug);
+            int maxLv = PokePetProgressStore.GetMaxLevelForForm(fm);
+            int maxSt = PokePetProgressStore.GetMaxStarsForForm(fm);
+            bool evolved = fm >= 1;
             PokePetProgressStore.GetScaledStats(p.slug, p.hp, p.atk, p.def, p.spd, out int hp, out int atk, out int def, out int spd, out int power);
 
             AddTabHeader("TAB 1: THUỘC TÍNH & CẤP ĐỘ", $"Đá EXP: {PokePetProgressStore.ExpStones}  |  Lực Chiến: {power:N0}");
 
-            var info = Box(_tabContentHost, new Vector2(0.03f, 0.72f), new Vector2(0.97f, 0.87f), new Color(0.06f, 0.16f, 0.32f, 0.96f));
+            var info = Box(_tabContentHost, new Vector2(0.03f, 0.71f), new Vector2(0.97f, 0.875f),
+                evolved ? new Color(0.06f, 0.16f, 0.32f, 0.96f) : new Color(0.18f, 0.10f, 0.06f, 0.96f));
+            string lockNotice = evolved
+                ? $"Cấp độ: <color=#66FF88>Lv.{lv}/{maxLv}</color>   |   Đột phá: <color=#FF88EE>{st}/{maxSt} ★</color>   |   Thân mật: <color=#FF99BB>Lv.{PokePetProgressStore.GetFriendship(p.slug)}</color>"
+                : $"<color=#FF8866>🔒 CHƯA TIẾN HOÁ — Cần Tiến Hoá lên BÁ CHỦ trước mới mở khóa Thăng Cấp & Đột Phá!</color>";
             Label(info.transform,
-                $"<b>{p.name}</b> — Hình thái: <color=#FFD700>{PokePetProgressStore.GetFormLabel(fm)}</color>\n" +
-                $"Cấp độ: <color=#66FF88>Lv.{lv}/100</color>   |   Đột phá: <color=#FF88EE>{st}/10 ★</color>   |   Thân mật: <color=#FF99BB>Lv.{PokePetProgressStore.GetFriendship(p.slug)}</color>",
-                12, FontStyle.Normal, Color.white, TextAnchor.MiddleCenter);
+                $"<b>{p.name}</b> — Trạng thái: <color=#FFD700>{PokePetProgressStore.GetFormLabel(fm)}</color>\n" + lockNotice,
+                11, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
 
-            AddStatBar("HP (SINH LỰC)", hp, 18000f, new Color(0.20f, 0.86f, 0.42f), 0.61f);
-            AddStatBar("ATK (TẤN CÔNG)", atk, 18000f, new Color(0.96f, 0.34f, 0.28f), 0.50f);
-            AddStatBar("DEF (PHÒNG THỦ)", def, 18000f, new Color(0.24f, 0.68f, 1.00f), 0.39f);
-            AddStatBar("SPD (TỐC ĐỘ)", spd, 6000f, new Color(1.00f, 0.82f, 0.18f), 0.28f);
+            AddStatBar("HP (SINH LỰC)", hp, 18000f, new Color(0.20f, 0.86f, 0.42f), 0.60f);
+            AddStatBar("ATK (TẤN CÔNG)", atk, 18000f, new Color(0.96f, 0.34f, 0.28f), 0.49f);
+            AddStatBar("DEF (PHÒNG THỦ)", def, 18000f, new Color(0.24f, 0.68f, 1.00f), 0.38f);
+            AddStatBar("SPD (TỐC ĐỘ)", spd, 6000f, new Color(1.00f, 0.82f, 0.18f), 0.27f);
 
-            // Upgrade Level + Breakthrough buttons
+            // Upgrade Level + Breakthrough buttons (locked until evolved to Bá Chủ!)
             int lvCost = 2 + (lv / 20);
             int stCost = 5 + st * 3;
-            var bLv = MakeAnchoredBtn(_tabContentHost, $"NÂNG CẤP +5 LV\n(Tốn {lvCost} Đá EXP)", new Color(0.14f, 0.52f, 0.92f),
-                new Vector2(0.03f, 0.12f), new Vector2(0.485f, 0.24f), 12, () =>
+            string lvBtnLabel = evolved
+                ? (lv >= maxLv ? $"ĐẠT GIỚI HẠN Lv.{maxLv}\n(Cần Tiến Hoá tiếp)" : $"NÂNG CẤP +5 LV\n(Tốn {lvCost} Đá EXP)")
+                : "🔒 THĂNG CẤP\n(Cần Tiến Hoá trước)";
+            string stBtnLabel = evolved
+                ? (st >= maxSt ? $"ĐẠT GIỚI HẠN {maxSt} ★\n(Cần Tiến Hoá tiếp)" : $"ĐỘT PHÁ +1 ★\n(Tốn {stCost} Đá EXP)")
+                : "🔒 ĐỘT PHÁ SAO\n(Cần Tiến Hoá trước)";
+
+            MakeAnchoredBtn(_tabContentHost, lvBtnLabel,
+                (evolved && lv < maxLv) ? new Color(0.14f, 0.52f, 0.92f) : MubiTheme.BtnSlate,
+                new Vector2(0.03f, 0.12f), new Vector2(0.485f, 0.24f), 11, () =>
                 {
                     if (PokePetProgressStore.TryUpgradeLevel(p.slug, out string msg))
                     {
@@ -806,8 +820,9 @@ namespace MubiPokemonUI
                     SetStatus(msg);
                 });
 
-            MakeAnchoredBtn(_tabContentHost, $"ĐỘT PHÁ +1 ★\n(Tốn {stCost} Đá EXP)", new Color(0.62f, 0.24f, 0.88f),
-                new Vector2(0.515f, 0.12f), new Vector2(0.97f, 0.24f), 12, () =>
+            MakeAnchoredBtn(_tabContentHost, stBtnLabel,
+                (evolved && st < maxSt) ? new Color(0.62f, 0.24f, 0.88f) : MubiTheme.BtnSlate,
+                new Vector2(0.515f, 0.12f), new Vector2(0.97f, 0.24f), 11, () =>
                 {
                     if (PokePetProgressStore.TryBreakthroughStar(p.slug, out string msg))
                     {
@@ -820,8 +835,12 @@ namespace MubiPokemonUI
                     SetStatus(msg);
                 });
 
-            MakeAnchoredBtn(_tabContentHost, "ĐI TỚI TAB TIẾN HOÁ (300 BÁ CHỦ / 300 CỘNG HƯỞNG / 1000 DYNAMAX) →",
-                new Color(0.92f, 0.52f, 0.08f), new Vector2(0.03f, 0.02f), new Vector2(0.97f, 0.10f), 11, () => SelectRightTab(5));
+            string evoCta = evolved
+                ? "ĐI TỚI TAB TIẾN HOÁ (300 BÁ CHỦ → 300 CỘNG HƯỞNG → 1000 DYNAMAX) →"
+                : "⚡ TIẾN HOÁ LÊN BÁ CHỦ NGAY ĐỂ MỞ KHÓA THĂNG CẤP →";
+            MakeAnchoredBtn(_tabContentHost, evoCta,
+                evolved ? new Color(0.92f, 0.52f, 0.08f) : MubiTheme.BtnGold,
+                new Vector2(0.03f, 0.02f), new Vector2(0.97f, 0.105f), 11, () => SelectRightTab(5));
         }
 
         // ==================== TAB 1: THÂN MẬT ====================

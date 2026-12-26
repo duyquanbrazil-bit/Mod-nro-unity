@@ -302,29 +302,34 @@ namespace MubiPokemonUI
                     ? Mathf.Clamp(PokePetProgressStore.ActiveCompanionRosterIndex, 0, DragonHeraPetUI.Roster.Length - 1)
                     : (Mathf.Abs(c.charID) % DragonHeraPetUI.Roster.Length);
                 var pet = DragonHeraPetUI.Roster[rIdx];
-                int form = isMyDisciple ? PokePetProgressStore.GetForm(pet.slug) : 1;
-                int lv = isMyDisciple ? PokePetProgressStore.GetLevel(pet.slug) : 20;
+                int form = isMyDisciple ? PokePetProgressStore.GetForm(pet.slug) : 0;
+                int lv = isMyDisciple ? PokePetProgressStore.GetLevel(pet.slug) : 10;
 
                 float bobY = Mathf.Sin(Time.unscaledTime * 3.8f + c.charID) * 3.0f;
                 int drawX = c.cx;
                 int drawY = Mathf.RoundToInt(c.cy + bobY);
 
-                Color auraCol = GetFormAuraColor(form, pet.tierColor);
-                global::Image auraImg = GetAuraImage(form, auraCol);
-                if (auraImg != null)
+                // Only show evolved aura ring once Pokémon has actually evolved (form >= 1)
+                if (form >= 1)
                 {
-                    int aw = form >= 2 ? 52 : 42;
-                    int ah = form >= 2 ? 18 : 14;
-                    g.drawImageScale(auraImg, drawX - aw / 2, c.cy - ah / 2 + 2, aw, ah, 0);
+                    Color auraCol = GetFormAuraColor(form, pet.tierColor);
+                    global::Image auraImg = GetAuraImage(form, auraCol);
+                    if (auraImg != null)
+                    {
+                        int aw = form >= 2 ? 52 : 42;
+                        int ah = form >= 2 ? 18 : 14;
+                        g.drawImageScale(auraImg, drawX - aw / 2, c.cy - ah / 2 + 2, aw, ah, 0);
+                    }
                 }
 
                 int sz = form >= 3 ? 74 : (form == 2 ? 68 : (form == 1 ? 62 : 58));
                 float lunge = (_boltActive && (Time.unscaledTime - _boltStartTime) < 0.25f) ? (c.cdir * 1f) : 0f;
                 Draw3DCompanionAt(g, pet, form, drawX, drawY + 6, sz, c.cdir, lunge);
 
+                // Draw companion caption cleanly BELOW feet so it never overlaps red NPC names above!
                 string tag = form >= 3 ? "[CĐ] " : (form == 2 ? "[CH] " : (form == 1 ? "[BC] " : ""));
                 string label = $"{tag}{pet.name} Lv.{lv}";
-                mFont.tahoma_7b_yellow.drawString(g, label, drawX, drawY - sz - 2, mFont.CENTER);
+                mFont.tahoma_7b_yellow.drawString(g, label, drawX, c.cy + 10, mFont.CENTER);
 
                 if (isMyDisciple)
                     UpdateAndPaintAssistBolt(g, Char.myCharz(), pet, drawX, drawY - sz / 2, Time.unscaledTime);
@@ -386,14 +391,17 @@ namespace MubiPokemonUI
                 int drawX = Mathf.RoundToInt(_petX);
                 int drawY = Mathf.RoundToInt(_petY + bobY);
 
-                // 1. Soft glowing ground aura beneath 3D Pokémon feet
-                Color auraCol = GetFormAuraColor(form, pet.tierColor);
-                global::Image auraImg = GetAuraImage(form, auraCol);
-                if (auraImg != null)
+                // 1. Only show evolved ground aura ring when Pokémon has evolved (form >= 1)
+                if (form >= 1)
                 {
-                    int auraW = form >= 2 ? 52 : 42;
-                    int auraH = form >= 2 ? 18 : 14;
-                    g.drawImageScale(auraImg, drawX - auraW / 2, Mathf.RoundToInt(_petY) - auraH / 2 + 2, auraW, auraH, 0);
+                    Color auraCol = GetFormAuraColor(form, pet.tierColor);
+                    global::Image auraImg = GetAuraImage(form, auraCol);
+                    if (auraImg != null)
+                    {
+                        int auraW = form >= 2 ? 52 : 42;
+                        int auraH = form >= 2 ? 18 : 14;
+                        g.drawImageScale(auraImg, drawX - auraW / 2, Mathf.RoundToInt(_petY) - auraH / 2 + 2, auraW, auraH, 0);
+                    }
                 }
 
                 // 2. TRUE LIVE 3D ANIMATED POKÉMON MODEL (transparent RenderTexture, zero square border!)
@@ -401,11 +409,11 @@ namespace MubiPokemonUI
                 float lunge = (_boltActive && (t - _boltStartTime) < 0.25f) ? (_petDir * 1f) : 0f;
                 Draw3DCompanionAt(g, pet, form, drawX, drawY + 6, sz, _petDir, lunge);
 
-                // 3. Clean floating Name + Form + Stars caption
+                // 3. Clean floating Name + Form + Stars caption BELOW feet (never overlaps red NPC names!)
                 string formTag = form >= 3 ? "[CĐ] " : (form == 2 ? "[CH] " : (form == 1 ? "[BC] " : ""));
                 string caption = $"{formTag}{pet.name} Lv.{lv}" + (stars > 0 ? $" {stars}★" : "");
                 mFont font = form >= 2 ? mFont.tahoma_7b_yellow : mFont.tahoma_7b_green2;
-                font.drawString(g, caption, drawX, drawY - sz - 2, mFont.CENTER);
+                font.drawString(g, caption, drawX, Mathf.RoundToInt(_petY) + 10, mFont.CENTER);
 
                 // 4. Assist Attack ("đi theo phụ")
                 UpdateAndPaintAssistBolt(g, me, pet, drawX, drawY - sz / 2, t);

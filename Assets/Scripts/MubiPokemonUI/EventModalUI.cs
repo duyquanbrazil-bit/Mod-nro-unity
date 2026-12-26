@@ -168,7 +168,14 @@ namespace MubiPokemonUI
 
             _tabBgs.Clear();
             _tabLabels.Clear();
-            string[] tabResIcons = { "Pokedex/UI/pdx_badge_overlord", "Pokedex/BagIcons/item_30", null, null, null, "Pokedex/UI/pdx_badge_synergy" };
+            string[] tabResIcons = {
+                "UI/Icons/ico_recharge_coins",
+                "UI/Icons/ico_event_gift",
+                "UI/Icons/ico_checkin_cal",
+                "UI/Icons/ico_online_chest",
+                "UI/Icons/ico_daily_quest",
+                "UI/Icons/ico_evo_stone"
+            };
             string[] tabFallbackKinds = { "star", "gift", "calendar", "gift", "quest", "evolve" };
             Color[] tabAccentCols = { MubiTheme.Gold, MubiTheme.Crimson, MubiTheme.Cyan, MubiTheme.Emerald, MubiTheme.Purple, MubiTheme.Gold };
 
@@ -183,7 +190,7 @@ namespace MubiPokemonUI
                 GameObject icoGo = new GameObject("TabIcon", typeof(RectTransform), typeof(RawImage));
                 icoGo.transform.SetParent(tb.transform, false);
                 RectTransform irt = icoGo.GetComponent<RectTransform>();
-                irt.anchorMin = new Vector2(0.05f, 0.16f); irt.anchorMax = new Vector2(0.25f, 0.84f);
+                irt.anchorMin = new Vector2(0.04f, 0.10f); irt.anchorMax = new Vector2(0.27f, 0.90f);
                 irt.offsetMin = Vector2.zero; irt.offsetMax = Vector2.zero;
                 RawImage ri = icoGo.GetComponent<RawImage>();
                 ri.texture = PokeUiIconHelper.GetIconTexture(tabResIcons[i], tabFallbackKinds[i], tabAccentCols[i]);
@@ -192,7 +199,7 @@ namespace MubiPokemonUI
                 if (lbl != null)
                 {
                     lbl.alignment = TextAnchor.MiddleLeft;
-                    lbl.rectTransform.anchorMin = new Vector2(0.28f, 0f);
+                    lbl.rectTransform.anchorMin = new Vector2(0.29f, 0f);
                     lbl.rectTransform.anchorMax = new Vector2(0.96f, 1f);
                     lbl.rectTransform.offsetMin = Vector2.zero; lbl.rectTransform.offsetMax = Vector2.zero;
                 }
@@ -211,11 +218,27 @@ namespace MubiPokemonUI
             var c = _overlayRoot.GetComponentInParent<Canvas>();
             if (c != null) { c.overrideSorting = true; c.sortingOrder = 999; }
 
+            // Show live currency bar right away
+            var top = PokeLiveConfigManager.CachedTopup;
+            var me = Char.myCharz();
+            long gold = me != null ? me.xu : (top != null ? top.goldBalance : 0);
+            int gem = me != null ? me.luong : (top != null ? top.diamondBalance : 0);
+            int tv = top != null ? top.thoiVang : 0;
+            int coin = top != null ? top.coinBalance : 0;
+            SetFeedback($"<color=#FFD700>Thỏi Vàng: {tv:N0}</color>  •  <color=#FFE066>Vàng: {gold:N0}</color>  •  <color=#66EEFF>Ngọc: {gem:N0}</color>  •  <color=#88FF88>Coin: {coin:N0}</color>");
+
             // Auto refresh latest Live Config & Player Topup whenever Event window opens!
             PokeLiveConfigManager.Ensure().RefreshNow(() =>
             {
-                PokeLiveConfigManager.Ensure().FetchPlayerTopup(_ =>
+                PokeLiveConfigManager.Ensure().FetchPlayerTopup(st =>
                 {
+                    if (st != null && IsOpen)
+                    {
+                        var curMe = Char.myCharz();
+                        long g2 = curMe != null ? curMe.xu : st.goldBalance;
+                        int gm2 = curMe != null ? curMe.luong : st.diamondBalance;
+                        SetFeedback($"<color=#FFD700>Thỏi Vàng: {st.thoiVang:N0}</color>  •  <color=#FFE066>Vàng: {g2:N0}</color>  •  <color=#66EEFF>Ngọc: {gm2:N0}</color>  •  <color=#88FF88>Coin: {st.coinBalance:N0}</color>");
+                    }
                     if (IsOpen && (_currentTab == 0 || _currentTab == 1))
                         SelectTab(_currentTab);
                 });
@@ -471,7 +494,8 @@ namespace MubiPokemonUI
                 icoGo.transform.SetParent(icoBox.transform, false);
                 Stretch(icoGo.GetComponent<RectTransform>(), 5f);
                 var ri = icoGo.GetComponent<RawImage>();
-                ri.texture = PokeUiIconHelper.GetIconTexture(i == 6 ? "Pokedex/BagIcons/item_30" : (i % 2 == 0 ? "Pokedex/UI/pdx_badge_overlord" : "Pokedex/UI/pdx_badge_synergy"), i == 6 ? "star" : "gift", acc);
+                string dayIco = i == 6 ? "UI/Icons/ico_event_gift" : (i % 2 == 0 ? "UI/Icons/ico_checkin_cal" : "UI/Icons/ico_evo_stone");
+                ri.texture = PokeUiIconHelper.GetIconTexture(dayIco, i == 6 ? "star" : "gift", acc);
                 ri.raycastTarget = false;
 
                 string rewardLabel = (liveDays != null && i < liveDays.Length && !string.IsNullOrEmpty(liveDays[i].label))
@@ -537,8 +561,8 @@ namespace MubiPokemonUI
                 icoBox.rectTransform.offsetMin = Vector2.zero; icoBox.rectTransform.offsetMax = Vector2.zero;
                 var ig = new GameObject("Img", typeof(RectTransform), typeof(RawImage));
                 ig.transform.SetParent(icoBox.transform, false);
-                Stretch(ig.GetComponent<RectTransform>(), 5f);
-                ig.GetComponent<RawImage>().texture = PokeUiIconHelper.GetIconTexture(i >= 4 ? "Pokedex/BagIcons/item_30" : null, i >= 4 ? "star" : "gift", acc);
+                Stretch(ig.GetComponent<RectTransform>(), 4f);
+                ig.GetComponent<RawImage>().texture = PokeUiIconHelper.GetIconTexture(i >= 4 ? "UI/Icons/ico_event_gift" : "UI/Icons/ico_online_chest", i >= 4 ? "star" : "gift", acc);
 
                 string tag = claimed ? "\n<color=#66FF88>✓ ĐÃ NHẬN</color>" : (ready ? "\n<color=#FFD700>[BẤM NHẬN NGAY!]</color>" : $"\n<color=#99BBDD>(Cần {reqMin} phút)</color>");
                 Text lbl = MubiTheme.CreateLabel(card.transform, "Lbl", lblTxt + tag, 11, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
