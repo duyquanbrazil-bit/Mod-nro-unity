@@ -117,6 +117,18 @@ namespace MubiPokemonUI
             }
         }
 
+        public static void Open(int tabIndex)
+        {
+            if (Instance == null)
+            {
+                var go = new GameObject("PokeMonDragonHeraBagUI_Host");
+                DontDestroyOnLoad(go);
+                Instance = go.AddComponent<PokeMonDragonHeraBagUI>();
+            }
+            Instance._activeTopTab = Mathf.Clamp(tabIndex, 0, 3);
+            Instance.Open((Transform)null);
+        }
+
         public void Open(Transform host = null)
         {
             PokeUiIconHelper.BeginOpenModal("PokeMonDragonHeraBagUI");

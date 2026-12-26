@@ -173,6 +173,17 @@ namespace MubiPokemonUI
             }
         }
 
+        public static void OpenArena3v3()
+        {
+            if (Instance == null)
+            {
+                var go = new GameObject("PokeArena25D_Controller");
+                DontDestroyOnLoad(go);
+                Instance = go.AddComponent<PokeArena25DController>();
+            }
+            Instance.OpenArena();
+        }
+
         /// <summary>Opens the 3v3 Arena into the Opponent Search / Matchmaking Lobby first.</summary>
         public void OpenArena()
         {

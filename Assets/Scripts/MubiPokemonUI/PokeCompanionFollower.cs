@@ -34,6 +34,61 @@ namespace MubiPokemonUI
         private static bool _boltActive;
 
         private static int _lastServerDisciplePaintFrame = -1;
+        private static readonly HashSet<int> _rewardedBossIds = new HashSet<int>();
+        private static float _nextBossScanTime;
+
+        private static void CheckBossDefeatRandomPokemonDrop(float now)
+        {
+            if (now < _nextBossScanTime) return;
+            _nextBossScanTime = now + 0.6f;
+            try
+            {
+                if (GameScr.vMob != null)
+                {
+                    for (int i = 0; i < GameScr.vMob.size(); i++)
+                    {
+                        Mob m = (Mob)GameScr.vMob.elementAt(i);
+                        if (m == null || !m.isBigBoss()) continue;
+                        if (m.hp <= 0 || m.status == 0 || m.status == 1)
+                        {
+                            int key = (TileMap.mapID << 16) ^ m.mobId;
+                            if (_rewardedBossIds.Add(key))
+                                GrantRandomBossPokemonReward(m.getTemplate() != null ? m.getTemplate().name : "Boss");
+                        }
+                    }
+                }
+                if (GameScr.vCharInMap != null)
+                {
+                    for (int i = 0; i < GameScr.vCharInMap.size(); i++)
+                    {
+                        Char b = (Char)GameScr.vCharInMap.elementAt(i);
+                        if (b == null || b.me || b.isPet || b.isMiniPet) continue;
+                        // NRO Bosses have negative charID or cTypePk == 5 and statusMe == 14 (dead)
+                        if ((b.charID < 0 || b.cTypePk == 5) && (b.cHP <= 0 || b.statusMe == 14))
+                        {
+                            int key = (TileMap.mapID << 16) ^ (b.charID & 0xFFFF);
+                            if (_rewardedBossIds.Add(key))
+                                GrantRandomBossPokemonReward(string.IsNullOrEmpty(b.cName) ? "Boss" : b.cName);
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private static void GrantRandomBossPokemonReward(string bossName)
+        {
+            int idx = UnityEngine.Random.Range(0, DragonHeraPetUI.Roster.Length);
+            var pet = DragonHeraPetUI.Roster[idx];
+            PokePetProgressStore.ActiveCompanionRosterIndex = idx;
+            PokePetProgressStore.IsCompanionFollowing = true;
+            PokePetProgressStore.ShardsBaChu += 30;
+            PokePetProgressStore.ShardsCongHuong += 25;
+            PokePetProgressStore.ShardsDynamax += 60;
+            PokePetProgressStore.ExpStones += 12;
+            MubiMusicManager.Instance?.PlaySFX("sfx_evolve");
+            HudPokeButtons.ShowQuickToast($"Hạ {bossName}! Nhận Đệ Tử Pokémon: {pet.name} + 30 Mảnh BC / 25 CH / 60 Dynamax!");
+        }
 
         /// <summary>
         /// Replaces any NRO Server Disciple's (isPet / myPetz) map sprite with a vivid Pokémon model + aura.
@@ -41,6 +96,7 @@ namespace MubiPokemonUI
         public static bool TryPaintServerDiscipleAsPokemon(mGraphics g, Char c)
         {
             if (g == null || c == null || Main.PauseNroGui) return false;
+            CheckBossDefeatRandomPokemonDrop(Time.unscaledTime);
             try
             {
                 bool isMyDisciple = (c == Char.myPetz());
@@ -95,6 +151,7 @@ namespace MubiPokemonUI
         public static void PaintCompanion(mGraphics g)
         {
             if (g == null) return;
+            CheckBossDefeatRandomPokemonDrop(Time.unscaledTime);
             if (!PokePetProgressStore.IsCompanionFollowing) return;
             if (Main.PauseNroGui) return;
             // Avoid double-drawing if the player's server disciple is already rendered as their Pokémon this frame
