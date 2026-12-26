@@ -6683,6 +6683,12 @@ public class GameScr : mScreen, IChatable
 
     public void actMenu()
     {
+        if (!MubiPokemonUI.PokeMonDragonHeraBagUI.AllowLegacyNroMenuOnce)
+        {
+            MubiPokemonUI.PokeMonDragonHeraBagUI.Open(0);
+            return;
+        }
+        MubiPokemonUI.PokeMonDragonHeraBagUI.AllowLegacyNroMenuOnce = false;
         GameCanvas.panel.setTypeMain();
         GameCanvas.panel.show();
     }

@@ -9,11 +9,12 @@ namespace MubiPokemonUI
     using Sprite = UnityEngine.Sprite;
 
     /// <summary>
-    /// Rương Trứng & Pet Pokémon (5 Egg Tiers 3950..3954: Thường, Hiếm, Sử Thi, Huyền Thoại, Thần Thoại):
-    /// - Crisp Pokémon Egg icons with glowing rarity borders for all 5 Egg tiers
-    /// - Clear Pet hatch showcase grid with Pet portraits & glowing rarity frames
-    /// - Icon-backed buttons: Ấp Trứng (x1 / x10), Xuất Chiến, Xem Pet 3D, Đóng X
-    /// - Mutual-exclusive modal locking via PokeUiIconHelper
+    /// Rương Trứng & Ấp Pet Pokémon 3D (5 Bậc 3950..3954):
+    /// - Yêu cầu tiêu hao THỎI VÀNG (ID 457 / tài khoản) HOẶC KIM CƯƠNG (Ngọc xanh/hồng) để ấp!
+    /// - Giá Thỏi Vàng, giá Kim Cương và TỈ LỆ RA PET (%) theo từng bậc hiếm được đồng bộ LIVE
+    ///   từ Web Admin Panel (http://103.82.135.229:8088) — chỉnh sửa trực tiếp không cần build lại APK!
+    /// - Quay ra toàn bộ 106 loài Pokémon 3D thật (DragonHeraPetUI.Roster) kèm khung phẩm chất & chân dung 100% thật!
+    /// - Hỗ trợ nút Dắt Theo 3D ngay lập tức sau khi ấp nở Pet hiếm!
     /// </summary>
     public class PokeMonPetChestUI : MonoBehaviour
     {
@@ -22,58 +23,86 @@ namespace MubiPokemonUI
 
         private Canvas _canvas;
         private GameObject _root;
+        private Text _balanceText;
         private Text _resultHeaderText;
         private Transform _resultGrid;
         private Text _statsText;
+        private Transform _leftEggHost;
+        private Image _btnGoldBg;
+        private Image _btnDiamondBg;
 
-        private int _totalOpened = 0;
-        private int _shardBaChu = 0;
-        private int _shardCongHuong = 0;
-        private int _phienSangThe = 0;
+        private bool _useDiamond = false;
+        private bool _isHatching = false;
+        private int _lastHatchedRosterIdx = 0;
         private string _lastHatchedSlug = "arceus_st";
         private string _lastHatchedName = "Arceus Sáng Thế";
-        private readonly HashSet<string> _unlockedPets = new HashSet<string>();
 
-        private struct EggTierDef
+        private static readonly Color[] TierColors =
         {
-            public int itemId;
-            public string title;
-            public string tierLabel;
-            public string desc;
-            public Color glowColor;
-            public string iconRes;
+            new Color(0.68f, 0.80f, 0.92f, 1f), // 3950 Thường
+            new Color(0.22f, 0.80f, 1.00f, 1f), // 3951 Hiếm
+            new Color(0.76f, 0.36f, 1.00f, 1f), // 3952 Sử Thi
+            new Color(1.00f, 0.56f, 0.12f, 1f), // 3953 Huyền Thoại
+            new Color(1.00f, 0.86f, 0.22f, 1f)  // 3954 Thần Thoại
+        };
+
+        private static readonly LiveEggTierCfg[] DefaultEggTiers =
+        {
+            new LiveEggTierCfg {
+                itemId = 3950, title = "Trứng Thường (3950)", desc = "Khởi đầu • Dễ ra Pet Thường / Hiếm / SSR",
+                costGoldBar = 1, costGoldBar10 = 9, costDiamond = 50, costDiamond10 = 450,
+                rateThuong = 38f, rateHiem = 36f, rateSsr = 18f, rateBaChu = 6f, rateCongHuong = 1.5f, rateCucDai = 0.4f, rateThanThoai = 0.1f
+            },
+            new LiveEggTierCfg {
+                itemId = 3951, title = "Trứng Hiếm (3951)", desc = "Tăng mạnh tỉ lệ SSR & Pet Bá Chủ",
+                costGoldBar = 3, costGoldBar10 = 27, costDiamond = 150, costDiamond10 = 1350,
+                rateThuong = 12f, rateHiem = 34f, rateSsr = 30f, rateBaChu = 16f, rateCongHuong = 6f, rateCucDai = 1.5f, rateThanThoai = 0.5f
+            },
+            new LiveEggTierCfg {
+                itemId = 3952, title = "Trứng Sử Thi (3952)", desc = "Chuyên săn Bá Chủ & Cộng Hưởng 3D",
+                costGoldBar = 8, costGoldBar10 = 72, costDiamond = 400, costDiamond10 = 3600,
+                rateThuong = 0f, rateHiem = 10f, rateSsr = 30f, rateBaChu = 32f, rateCongHuong = 20f, rateCucDai = 6f, rateThanThoai = 2f
+            },
+            new LiveEggTierCfg {
+                itemId = 3953, title = "Trứng Huyền Thoại (3953)", desc = "Tỉ lệ cao Cộng Hưởng & Cực Đại Dynamax",
+                costGoldBar = 20, costGoldBar10 = 180, costDiamond = 1000, costDiamond10 = 9000,
+                rateThuong = 0f, rateHiem = 0f, rateSsr = 12f, rateBaChu = 28f, rateCongHuong = 32f, rateCucDai = 20f, rateThanThoai = 8f
+            },
+            new LiveEggTierCfg {
+                itemId = 3954, title = "Trứng Thần Thoại (3954)", desc = "Đỉnh cao • Săn Arceus, Mewtwo, Rayquaza, Primal!",
+                costGoldBar = 50, costGoldBar10 = 450, costDiamond = 2500, costDiamond10 = 22500,
+                rateThuong = 0f, rateHiem = 0f, rateSsr = 0f, rateBaChu = 15f, rateCongHuong = 30f, rateCucDai = 33f, rateThanThoai = 22f
+            }
+        };
+
+        private static LiveEggTierCfg GetEggCfg(int idx)
+        {
+            var live = PokeLiveConfigManager.Current?.eggTiers;
+            if (live != null && idx >= 0 && idx < live.Length && live[idx] != null)
+                return live[idx];
+            return DefaultEggTiers[Mathf.Clamp(idx, 0, DefaultEggTiers.Length - 1)];
         }
 
-        private static readonly EggTierDef[] EggTiers = {
-            new EggTierDef { itemId = 3950, title = "Trứng Thường (3950)",      tierLabel = "THƯỜNG",      desc = "Tỉ lệ nở Pet cơ bản + Mảnh Ghép",          glowColor = new Color(0.68f, 0.78f, 0.88f, 1f), iconRes = "Pokedex/BagIcons/item_07" },
-            new EggTierDef { itemId = 3951, title = "Trứng Hiếm (3951)",        tierLabel = "HIẾM",        desc = "Nở Pet Hiếm & Đá Mega Thủy/Hỏa/Thảo",      glowColor = new Color(0.20f, 0.78f, 1.00f, 1f), iconRes = "Pokedex/BagIcons/item_08" },
-            new EggTierDef { itemId = 3952, title = "Trứng Sử Thi (3952)",      tierLabel = "SỬ THI",      desc = "Nở Pet SSR & Mảnh Sticker Bá Chủ (3960)",  glowColor = new Color(0.74f, 0.34f, 1.00f, 1f), iconRes = "Pokedex/BagIcons/item_09" },
-            new EggTierDef { itemId = 3953, title = "Trứng Huyền Thoại (3953)", tierLabel = "HUYỀN THOẠI", desc = "Nở Pet UR + Lõi Zygarde + Sticker CH",     glowColor = new Color(1.00f, 0.58f, 0.12f, 1f), iconRes = "Pokedex/BagIcons/item_10" },
-            new EggTierDef { itemId = 3954, title = "Trứng Thần Thoại (3954)",  tierLabel = "THẦN THOẠI",  desc = "Bảo đảm Pet Thần Thoại / Arceus Sáng Thế", glowColor = new Color(1.00f, 0.86f, 0.20f, 1f), iconRes = "Pokedex/BagIcons/item_03" },
-        };
+        private static Sprite LoadPdxSprite(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            var sp = Resources.Load<Sprite>(path);
+            if (sp != null) return sp;
+            var tex = Resources.Load<Texture2D>(path);
+            if (tex == null) return null;
+            return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+        }
 
-        private static readonly (string slug, string name, string rarity, Color col)[] PetPool16 = {
-            ("arceus_st",      "Arceus Sáng Thế",     "THẦN THOẠI", new Color(1.00f, 0.88f, 0.25f)),
-            ("sword_king",     "Vua Kiếm Zacian",     "HUYỀN THOẠI",new Color(0.25f, 0.85f, 1.00f)),
-            ("shield_king",    "Vua Khiên Zamazenta", "HUYỀN THOẠI",new Color(1.00f, 0.35f, 0.45f)),
-            ("hoopa",          "Hoopa Giải Phóng",    "HUYỀN THOẠI",new Color(0.82f, 0.38f, 1.00f)),
-            ("dialga",         "Dialga Thời Gian",    "SỬ THI",     new Color(0.32f, 0.65f, 1.00f)),
-            ("palkia",         "Palkia Không Gian",   "SỬ THI",     new Color(0.95f, 0.45f, 0.88f)),
-            ("giratina",       "Giratina Phản Thế",   "SỬ THI",     new Color(0.62f, 0.35f, 0.85f)),
-            ("lugia",          "Lugia Hải Thần",      "HIẾM",       new Color(0.55f, 0.88f, 1.00f)),
-            ("raikou",         "Raikou Lôi Thần",     "HIẾM",       new Color(1.00f, 0.82f, 0.20f)),
-            ("zeraora",        "Zeraora Tia Chớp",    "SỬ THI",     new Color(1.00f, 0.90f, 0.28f)),
-            ("tapu_koko",      "Tapu Koko",           "THƯỜNG",     new Color(1.00f, 0.72f, 0.22f)),
-            ("dusk_necrozma",  "Ultra Sun Necrozma",  "THẦN THOẠI", new Color(1.00f, 0.62f, 0.18f)),
-            ("dawn_necrozma",  "Ultra Moon Necrozma", "THẦN THOẠI", new Color(0.38f, 0.58f, 1.00f)),
-            ("ultra_necrozma", "Ultra Necrozma",      "THẦN THOẠI", new Color(1.00f, 0.94f, 0.42f)),
-            ("unova_kyurem",   "Unova Kyurem",        "THẦN THOẠI", new Color(0.30f, 0.92f, 0.98f)),
-            ("black_kyurem",   "Black Kyurem",        "HUYỀN THOẠI",new Color(0.38f, 0.72f, 0.98f)),
-        };
-
-        private static readonly Color SkyOuter = new Color(0.18f, 0.64f, 0.90f, 0.98f);
-        private static readonly Color SkyInner = new Color(0.06f, 0.22f, 0.42f, 0.96f);
-        private static readonly Color NavyBorder = new Color(0.05f, 0.16f, 0.32f, 1.00f);
+        private static string GetTierFrameRes(string tierLabel)
+        {
+            if (tierLabel == "THẦN THOẠI") return "Pokedex/UI/pdx_frame_qicai";
+            if (tierLabel == "CỰC ĐẠI") return "Pokedex/UI/pdx_frame_gold";
+            if (tierLabel == "CỘNG HƯỞNG") return "Pokedex/UI/pdx_frame_hong";
+            if (tierLabel == "BÁ CHỦ") return "Pokedex/UI/pdx_frame_zi";
+            if (tierLabel == "SSR") return "Pokedex/UI/pdx_frame_orange";
+            if (tierLabel == "HIẾM") return "Pokedex/UI/pdx_frame_blue";
+            return "Pokedex/UI/pdx_frame_green";
+        }
 
         void Awake()
         {
@@ -93,6 +122,14 @@ namespace MubiPokemonUI
                 Instance = go.AddComponent<PokeMonPetChestUI>();
             }
             Instance._root.SetActive(true);
+            Instance.RefreshBalancesAndCards();
+            PokeLiveConfigManager.Ensure().RefreshNow(() =>
+            {
+                PokeLiveConfigManager.Ensure().FetchPlayerTopup(_ =>
+                {
+                    if (IsOpen && Instance != null) Instance.RefreshBalancesAndCards();
+                });
+            });
             MubiMusicManager.Instance?.PlaySFX("sfx_click");
         }
 
@@ -104,6 +141,26 @@ namespace MubiPokemonUI
                 MubiMusicManager.Instance?.PlaySFX("sfx_click");
             }
             PokeUiIconHelper.OnModalClosed();
+        }
+
+        private static int GetLocalDiamondBalance()
+        {
+            int dbGem = PokeLiveConfigManager.CachedTopup != null ? Mathf.Max(0, PokeLiveConfigManager.CachedTopup.diamondBalance) : 0;
+            int charGem = 0;
+            try
+            {
+                var c = Char.myCharz();
+                if (c != null) charGem = Mathf.Max(0, c.luong + c.luongKhoa);
+            }
+            catch { }
+            return Mathf.Max(dbGem, charGem);
+        }
+
+        private static int GetTotalGoldBars(out int bagGold, out int accGold)
+        {
+            bagGold = PokeMonDragonHeraBagUI.CountGoldBarsInBag();
+            accGold = PokeLiveConfigManager.CachedTopup != null ? Mathf.Max(0, PokeLiveConfigManager.CachedTopup.thoiVang) : 0;
+            return accGold > 0 ? accGold : bagGold;
         }
 
         void BuildUI()
@@ -121,190 +178,358 @@ namespace MubiPokemonUI
 
             _root = new GameObject("PetChestOverlay");
             _root.transform.SetParent(cgo.transform, false);
-            var dim = _root.AddComponent<Image>(); dim.color = new Color(0.02f, 0.05f, 0.14f, 0.84f);
+            var dim = _root.AddComponent<Image>(); dim.color = new Color(0.01f, 0.04f, 0.12f, 0.88f);
             Stretch(dim.rectTransform);
 
-            // Outer Glossy Frame
-            var win = Box(_root.transform, new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.93f), SkyOuter, new Color(0.45f, 0.90f, 1f, 0.95f), 2.5f);
+            // Centered fixed-aspect shell (1220x676)
+            var win = new GameObject("PetChestWindow", typeof(RectTransform), typeof(Image));
+            win.transform.SetParent(_root.transform, false);
+            var winImg = win.GetComponent<Image>();
+            winImg.sprite = MubiTheme.RoundedSprite; winImg.type = Image.Type.Sliced;
+            winImg.color = new Color(0.04f, 0.11f, 0.24f, 0.99f);
+            var winOl = win.AddComponent<Outline>();
+            winOl.effectColor = new Color(0.32f, 0.82f, 1f, 0.78f);
+            winOl.effectDistance = new Vector2(2f, -2f);
+            var wrt = win.GetComponent<RectTransform>();
+            wrt.anchorMin = new Vector2(0.5f, 0.5f); wrt.anchorMax = new Vector2(0.5f, 0.5f);
+            wrt.sizeDelta = new Vector2(1224f, 676f);
 
-            // Header Banner with Egg Icon
-            var hdr = Box(win.transform, new Vector2(0.18f, 0.91f), new Vector2(0.82f, 1.02f), new Color(0.96f, 0.52f, 0.10f), Color.white, 2f);
-            AddIconChild(hdr.transform, PokeUiIconHelper.GetIconTexture(null, "egg", new Color(1f, 0.84f, 0.25f)), new Vector2(0.02f, 0.12f), new Vector2(0.09f, 0.88f));
-            var hdrLbl = Label(hdr.transform, "RƯƠNG TRỨNG & ẤP PET POKÉMON (5 BẬC 3950–3954)", 19, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-            SetAnchor(hdrLbl.rectTransform, new Vector2(0.09f, 0f), new Vector2(0.98f, 1f));
-
-            // Close X Icon Button
-            var closeGo = new GameObject("BtnClose", typeof(RectTransform), typeof(Image), typeof(Button));
-            closeGo.transform.SetParent(win.transform, false);
-            SetAnchor(closeGo.GetComponent<RectTransform>(), new Vector2(0.935f, 0.915f), new Vector2(0.992f, 1.02f));
-            var cImg = closeGo.GetComponent<Image>();
-            cImg.sprite = PokeUiIconHelper.GetIconSprite("Pokedex/UI/pdx_btn_close", "close", new Color(0.92f, 0.22f, 0.26f));
-            cImg.preserveAspect = true;
-            closeGo.GetComponent<Button>().onClick.AddListener(Close);
-
-            // Left Column: 5 Egg Tiers (3950..3954) with glowing borders & Egg icons
-            var left = Box(win.transform, new Vector2(0.015f, 0.03f), new Vector2(0.435f, 0.89f), SkyInner, NavyBorder, 2f);
-            for (int i = 0; i < EggTiers.Length; i++)
+            // Subtle hologram backdrop
+            var bgTex = Resources.Load<Texture2D>("UI/Pet7Tabs/tab_06_evolve");
+            if (bgTex != null)
             {
-                BuildEggTierCard(left.transform, i, EggTiers[i]);
+                var bgArt = new GameObject("BgArt", typeof(RectTransform), typeof(RawImage));
+                bgArt.transform.SetParent(win.transform, false);
+                var ra = bgArt.GetComponent<RawImage>();
+                ra.texture = bgTex; ra.color = new Color(0.28f, 0.45f, 0.72f, 0.18f); ra.raycastTarget = false;
+                Stretch(ra.rectTransform);
             }
 
-            // Right Column: Hatched Pet Showcase Grid + Action Footer
-            var right = Box(win.transform, new Vector2(0.45f, 0.03f), new Vector2(0.985f, 0.89f), SkyInner, NavyBorder, 2f);
+            // Header Banner
+            var hdr = Box(win.transform, new Vector2(0f, 0.91f), new Vector2(1f, 1f), new Color(0.05f, 0.16f, 0.34f, 1f), Color.clear, 0f);
+            AddIconChild(hdr.transform, PokeUiIconHelper.GetIconTexture(null, "egg", new Color(1f, 0.84f, 0.22f)), new Vector2(0.012f, 0.14f), new Vector2(0.048f, 0.86f));
+            var hdrLbl = Label(hdr.transform, "ẤP TRỨNG POKÉMON 3D (106 LOÀI) — TỈ LỆ LIVE TỪ ADMIN PANEL", 17, FontStyle.Bold, new Color(1f, 0.90f, 0.32f), TextAnchor.MiddleLeft);
+            SetAnchor(hdrLbl.rectTransform, new Vector2(0.055f, 0f), new Vector2(0.62f, 1f));
 
-            var resHdr = Box(right.transform, new Vector2(0.025f, 0.88f), new Vector2(0.975f, 0.97f), new Color(0.04f, 0.18f, 0.34f), Color.cyan, 1.5f);
-            _resultHeaderText = Label(resHdr.transform, "Chọn 1 trong 5 bậc Trứng (3950–3954) bên trái rồi bấm ẤP TRỨNG!", 14, FontStyle.Bold, new Color(1f, 0.92f, 0.42f), TextAnchor.MiddleCenter);
+            // Currency Selector Toggle: [THỎI VÀNG] [KIM CƯƠNG]
+            var gBtn = MakeActionBtn(hdr.transform, "THỎI VÀNG", new Vector2(0.635f, 0.14f), new Vector2(0.765f, 0.86f), new Color(0.92f, 0.62f, 0.10f), () =>
+            {
+                _useDiamond = false;
+                MubiMusicManager.Instance?.PlaySFX("sfx_click");
+                RefreshBalancesAndCards();
+            }, 12);
+            _btnGoldBg = gBtn.GetComponent<Image>();
 
-            var gridHost = Box(right.transform, new Vector2(0.025f, 0.18f), new Vector2(0.975f, 0.855f), new Color(0.03f, 0.13f, 0.26f, 0.96f), NavyBorder, 2f);
+            var dBtn = MakeActionBtn(hdr.transform, "KIM CƯƠNG", new Vector2(0.772f, 0.14f), new Vector2(0.902f, 0.86f), new Color(0.14f, 0.42f, 0.72f), () =>
+            {
+                _useDiamond = true;
+                MubiMusicManager.Instance?.PlaySFX("sfx_click");
+                RefreshBalancesAndCards();
+            }, 12);
+            _btnDiamondBg = dBtn.GetComponent<Image>();
+
+            // Close Button
+            var closeGo = new GameObject("BtnClose", typeof(RectTransform), typeof(Image), typeof(Button));
+            closeGo.transform.SetParent(hdr.transform, false);
+            SetAnchor(closeGo.GetComponent<RectTransform>(), new Vector2(0.945f, 0.12f), new Vector2(0.992f, 0.88f));
+            var cImg = closeGo.GetComponent<Image>();
+            var cSp = LoadPdxSprite("Pokedex/UI/pdx_btn_close");
+            if (cSp != null) { cImg.sprite = cSp; cImg.preserveAspect = true; cImg.color = Color.white; }
+            else { cImg.sprite = MubiTheme.RoundedSprite; cImg.type = Image.Type.Sliced; cImg.color = new Color(0.86f, 0.20f, 0.26f); Label(closeGo.transform, "✕", 19, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter); }
+            closeGo.GetComponent<Button>().onClick.AddListener(Close);
+
+            // Live Balance Strip
+            var balBar = Box(win.transform, new Vector2(0.012f, 0.848f), new Vector2(0.988f, 0.902f), new Color(0.03f, 0.11f, 0.24f, 0.96f), new Color(0.24f, 0.68f, 0.98f, 0.45f), 1f);
+            _balanceText = Label(balBar.transform, "Đang đồng bộ số dư Thỏi Vàng & Kim Cương...", 12, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
+            SetAnchor(_balanceText.rectTransform, new Vector2(0.015f, 0f), new Vector2(0.84f, 1f));
+            MakeActionBtn(balBar.transform, "ĐỒNG BỘ SỐ DƯ", new Vector2(0.855f, 0.10f), new Vector2(0.99f, 0.90f), new Color(0.14f, 0.54f, 0.88f), () =>
+            {
+                _resultHeaderText.text = "Đang đồng bộ Tỉ lệ & Số dư mới nhất từ VPS...";
+                PokeLiveConfigManager.Ensure().RefreshNow(() =>
+                {
+                    PokeLiveConfigManager.Ensure().FetchPlayerTopup(_ =>
+                    {
+                        RefreshBalancesAndCards();
+                        _resultHeaderText.text = $"Đã cập nhật Live Config v{PokeLiveConfigManager.Current.configVersion} & số dư thành công!";
+                    });
+                });
+            }, 11);
+
+            // Left Column: 5 Egg Tiers (3950..3954) rebuilt dynamically whenever currency or live config updates
+            var left = Box(win.transform, new Vector2(0.012f, 0.02f), new Vector2(0.462f, 0.836f), new Color(0.03f, 0.09f, 0.20f, 0.95f), new Color(0.20f, 0.55f, 0.86f, 0.45f), 1.2f);
+            _leftEggHost = left.transform;
+
+            // Right Column: Hatched 3D Pokémon Showcase Grid + Action Footer
+            var right = Box(win.transform, new Vector2(0.474f, 0.02f), new Vector2(0.988f, 0.836f), new Color(0.03f, 0.09f, 0.20f, 0.95f), new Color(0.20f, 0.55f, 0.86f, 0.45f), 1.2f);
+
+            var resHdr = Box(right.transform, new Vector2(0.02f, 0.885f), new Vector2(0.98f, 0.975f), new Color(0.05f, 0.18f, 0.34f, 0.98f), new Color(0.30f, 0.84f, 1f, 0.55f), 1.2f);
+            _resultHeaderText = Label(resHdr.transform, "Chọn Thỏi Vàng hoặc Kim Cương ở góc trên, rồi chọn bậc Trứng để ẤP!", 12, FontStyle.Bold, new Color(1f, 0.92f, 0.42f), TextAnchor.MiddleCenter);
+
+            var gridHost = Box(right.transform, new Vector2(0.02f, 0.175f), new Vector2(0.98f, 0.868f), new Color(0.02f, 0.08f, 0.18f, 0.96f), Color.clear, 0f);
             var grid = gridHost.AddComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(118, 126);
-            grid.spacing = new Vector2(8, 8);
+            grid.cellSize = new Vector2(114f, 134f);
+            grid.spacing = new Vector2(8f, 8f);
             grid.padding = new RectOffset(10, 10, 10, 10);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 5;
             _resultGrid = gridHost.transform;
 
-            // Bottom Stats + Action Buttons (Xuất Chiến | Xem Pet 3D)
-            var foot = Box(right.transform, new Vector2(0.025f, 0.03f), new Vector2(0.55f, 0.15f), new Color(0.94f, 0.98f, 1f), NavyBorder, 2f);
-            _statsText = Label(foot.transform, "Đã ấp: 0 trứng  |  Pet mở khoá: 0/16  |  Bá Chủ: 0  |  CH: 0",
-                11, FontStyle.Bold, new Color(0.06f, 0.22f, 0.42f), TextAnchor.MiddleCenter);
+            // Bottom Stats + Action Buttons
+            var foot = Box(right.transform, new Vector2(0.02f, 0.025f), new Vector2(0.51f, 0.15f), new Color(0.05f, 0.15f, 0.30f, 0.98f), new Color(0.32f, 0.72f, 1f, 0.45f), 1f);
+            _statsText = Label(foot.transform, "Mảnh BC: 0/300 | CH: 0/300 | Dynamax: 0/1000", 11, FontStyle.Bold, new Color(0.84f, 0.96f, 1f), TextAnchor.MiddleCenter);
 
-            MakeIconActionBtn(right.transform, "XUẤT CHIẾN", "Pokedex/BagIcons/item_25", "swords",
-                new Vector2(0.565f, 0.03f), new Vector2(0.765f, 0.15f), new Color(0.14f, 0.68f, 0.36f), () =>
+            MakeActionBtn(right.transform, "DẮT THEO 3D", new Vector2(0.525f, 0.025f), new Vector2(0.745f, 0.15f), new Color(0.14f, 0.66f, 0.38f), () =>
+            {
+                PokePetProgressStore.ActiveCompanionRosterIndex = Mathf.Clamp(_lastHatchedRosterIdx, 0, DragonHeraPetUI.Roster.Length - 1);
+                PokePetProgressStore.IsCompanionFollowing = true;
+                MubiMusicManager.Instance?.PlaySFX("sfx_claim");
+                _resultHeaderText.text = $"ĐÃ BẬT DẮT THEO 3D: {_lastHatchedName.ToUpper()} SẼ ĐI CÙNG BẠN TRÊN MAP!";
+            }, 12);
+
+            MakeActionBtn(right.transform, "MỞ PET 7-TAB", new Vector2(0.76f, 0.025f), new Vector2(0.98f, 0.15f), new Color(0.16f, 0.48f, 0.88f), () =>
+            {
+                Close();
+                var petUi = DragonHeraPetUI.Instance ?? FindObjectOfType<DragonHeraPetUI>();
+                if (petUi == null) { var g = new GameObject("DragonHeraPetUI_Host"); DontDestroyOnLoad(g); petUi = g.AddComponent<DragonHeraPetUI>(); }
+                petUi.Open(null, 0);
+            }, 12);
+
+            RefreshBalancesAndCards();
+        }
+
+        private void RefreshBalancesAndCards()
+        {
+            if (_btnGoldBg != null) _btnGoldBg.color = !_useDiamond ? new Color(0.96f, 0.62f, 0.10f) : new Color(0.12f, 0.24f, 0.40f);
+            if (_btnDiamondBg != null) _btnDiamondBg.color = _useDiamond ? new Color(0.16f, 0.72f, 0.96f) : new Color(0.12f, 0.24f, 0.40f);
+
+            int totalGold = GetTotalGoldBars(out int bagGold, out int accGold);
+            int totalDiamond = GetLocalDiamondBalance();
+            string curLabel = _useDiamond ? "<color=#55EEFF>KIM CƯƠNG (NGỌC)</color>" : "<color=#FFD700>THỎI VÀNG (ID 457)</color>";
+
+            if (_balanceText != null)
+                _balanceText.text = $"Đang dùng: {curLabel}   •   Thỏi Vàng: <color=#FFD700>{totalGold:N0}</color> (TK: {accGold:N0} | Túi: {bagGold:N0})   •   Kim Cương: <color=#55EEFF>{totalDiamond:N0}</color>";
+
+            if (_statsText != null)
+                _statsText.text = $"Bá Chủ: {PokePetProgressStore.ShardsBaChu}/{PokePetProgressStore.ReqBaChuLive}  |  CH: {PokePetProgressStore.ShardsCongHuong}/{PokePetProgressStore.ReqCongHuongLive}\nDynamax: {PokePetProgressStore.ShardsDynamax}/{PokePetProgressStore.ReqDynamaxLive}  |  Đá EXP: {PokePetProgressStore.ExpStones}";
+
+            if (_leftEggHost == null) return;
+            for (int c = _leftEggHost.childCount - 1; c >= 0; c--)
+                Destroy(_leftEggHost.GetChild(c).gameObject);
+
+            for (int i = 0; i < 5; i++)
+                BuildEggTierCard(_leftEggHost, i, GetEggCfg(i));
+        }
+
+        void BuildEggTierCard(Transform parent, int row, LiveEggTierCfg cfg)
+        {
+            Color glow = TierColors[Mathf.Clamp(row, 0, TierColors.Length - 1)];
+            float step = 0.194f;
+            float y1 = 0.985f - row * step;
+            float y0 = y1 - 0.180f;
+            var card = Box(parent, new Vector2(0.02f, y0), new Vector2(0.98f, y1), new Color(0.05f, 0.15f, 0.30f, 0.98f), new Color(glow.r, glow.g, glow.b, 0.80f), 1.6f);
+
+            // Egg Icon
+            var iconBox = Box(card.transform, new Vector2(0.018f, 0.10f), new Vector2(0.155f, 0.90f), new Color(0.02f, 0.08f, 0.18f, 0.72f), Color.clear, 0f);
+            Texture2D eggTex = PokeUiIconHelper.GetIconTexture(null, "egg", glow);
+            AddIconChild(iconBox.transform, eggTex, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f));
+
+            // Title
+            var t = Label(card.transform, cfg.title, 12, FontStyle.Bold, glow, TextAnchor.MiddleLeft);
+            SetAnchor(t.rectTransform, new Vector2(0.17f, 0.64f), new Vector2(0.66f, 0.96f));
+
+            // Live drop-rate summary line (synced from Admin Panel!)
+            string rateSummary = BuildCompactRateText(cfg);
+            var rLbl = Label(card.transform, rateSummary, 9, FontStyle.Bold, new Color(0.94f, 0.98f, 1f), TextAnchor.MiddleLeft);
+            SetAnchor(rLbl.rectTransform, new Vector2(0.17f, 0.06f), new Vector2(0.66f, 0.65f));
+
+            int cost1 = _useDiamond ? Mathf.Max(1, cfg.costDiamond) : Mathf.Max(1, cfg.costGoldBar);
+            int cost10 = _useDiamond ? Mathf.Max(1, cfg.costDiamond10) : Mathf.Max(1, cfg.costGoldBar10);
+            string unit = _useDiamond ? "KC" : "TV";
+
+            int capturedRow = row;
+            MakeActionBtn(card.transform, $"ẤP x1\n{cost1:N0} {unit}", new Vector2(0.675f, 0.52f), new Vector2(0.982f, 0.93f),
+                _useDiamond ? new Color(0.14f, 0.56f, 0.88f) : new Color(0.84f, 0.54f, 0.08f),
+                () => TryStartHatch(capturedRow, 1, cost1), 10);
+
+            MakeActionBtn(card.transform, $"ẤP x10\n{cost10:N0} {unit}", new Vector2(0.675f, 0.07f), new Vector2(0.982f, 0.48f),
+                new Color(0.82f, 0.24f, 0.46f),
+                () => TryStartHatch(capturedRow, 10, cost10), 10);
+        }
+
+        private static string BuildCompactRateText(LiveEggTierCfg c)
+        {
+            var parts = new List<string>();
+            if (c.rateThanThoai > 0.01f) parts.Add($"<color=#FFE044>Thần {c.rateThanThoai:0.#}%</color>");
+            if (c.rateCucDai > 0.01f) parts.Add($"<color=#55EEFF>CựcĐại {c.rateCucDai:0.#}%</color>");
+            if (c.rateCongHuong > 0.01f) parts.Add($"<color=#FF77CC>CH {c.rateCongHuong:0.#}%</color>");
+            if (c.rateBaChu > 0.01f) parts.Add($"<color=#BB88FF>BC {c.rateBaChu:0.#}%</color>");
+            if (c.rateSsr > 0.01f) parts.Add($"SSR {c.rateSsr:0.#}%");
+            if (c.rateHiem > 0.01f) parts.Add($"Hiếm {c.rateHiem:0.#}%");
+            if (c.rateThuong > 0.01f) parts.Add($"Thường {c.rateThuong:0.#}%");
+            return string.Join(" • ", parts);
+        }
+
+        private void TryStartHatch(int tierIdx, int count, int cost)
+        {
+            if (_isHatching) return;
+            string currency = _useDiamond ? "diamond" : "gold_bar";
+            string unitName = _useDiamond ? "Kim Cương" : "Thỏi Vàng (457)";
+            var cfg = GetEggCfg(tierIdx);
+
+            // Fast client-side balance pre-check so player immediately knows if balance is insufficient
+            int avail = _useDiamond ? GetLocalDiamondBalance() : GetTotalGoldBars(out _, out _);
+            if (avail < cost)
+            {
+                MubiMusicManager.Instance?.PlaySFX("sfx_click");
+                _resultHeaderText.text = $"<color=#FF6666>KHÔNG ĐỦ {unitName.ToUpper()}! Cần {cost:N0} (hiện có {avail:N0}). Hãy nạp hoặc nhận quà!</color>";
+                return;
+            }
+
+            _isHatching = true;
+            _resultHeaderText.text = $"Đang trừ {cost:N0} {unitName} và ấp x{count} {cfg.title}...";
+
+            PokeLiveConfigManager.Ensure().RequestEggHatch(tierIdx, count, currency, cost, (ok, msg, remainGold, remainDiamond) =>
+            {
+                _isHatching = false;
+                if (!ok)
                 {
                     MubiMusicManager.Instance?.PlaySFX("sfx_click");
-                    MubiCommandBridge.SendCommand("/xuatchien " + _lastHatchedSlug, "Đã xuất chiến " + _lastHatchedName);
-                });
+                    _resultHeaderText.text = "<color=#FF6666>" + msg + "</color>";
+                    RefreshBalancesAndCards();
+                    return;
+                }
 
-            MakeIconActionBtn(right.transform, "POKÉDEX 3D", "Pokedex/UI/pdx_btn_pokeball_gold", "pokeball",
-                new Vector2(0.78f, 0.03f), new Vector2(0.975f, 0.15f), new Color(0.14f, 0.48f, 0.88f), () =>
+                // Sync local NRO character gem display if diamond was spent
+                if (_useDiamond)
                 {
-                    var petUi = DragonHeraPetUI.Instance ?? FindObjectOfType<DragonHeraPetUI>();
-                    if (petUi == null) petUi = gameObject.AddComponent<DragonHeraPetUI>();
-                    petUi.Open(_canvas.transform);
-                });
+                    try
+                    {
+                        var ch = Char.myCharz();
+                        if (ch != null && ch.luong >= cost) ch.luong -= cost;
+                    }
+                    catch { }
+                }
+
+                ExecuteHatchRolls(tierIdx, cfg, count, cost, unitName);
+            });
         }
 
-        void BuildEggTierCard(Transform parent, int row, EggTierDef tier)
+        private void ExecuteHatchRolls(int tierIdx, LiveEggTierCfg cfg, int count, int cost, string unitName)
         {
-            float step = 0.192f;
-            float y1 = 0.98f - row * step;
-            float y0 = y1 - 0.175f;
-            var card = Box(parent, new Vector2(0.025f, y0), new Vector2(0.975f, y1), new Color(0.05f, 0.17f, 0.32f, 0.98f), tier.glowColor, 2.2f);
-
-            // Egg Icon slot (clean borderless)
-            var iconBox = Box(card.transform, new Vector2(0.02f, 0.10f), new Vector2(0.175f, 0.90f), new Color(0.03f, 0.10f, 0.22f, 0.65f), Color.clear, 0f);
-            Texture2D eggTex = PokeUiIconHelper.GetIconTexture(null, "egg", tier.glowColor);
-            AddIconChild(iconBox.transform, eggTex, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f));
-
-            // Tier Badge + Title + Description
-            var t = Label(card.transform, tier.title, 13, FontStyle.Bold, tier.glowColor, TextAnchor.UpperLeft);
-            SetAnchor(t.rectTransform, new Vector2(0.195f, 0.56f), new Vector2(0.68f, 0.93f));
-
-            var d = Label(card.transform, tier.desc, 10, FontStyle.Normal, new Color(0.90f, 0.95f, 1f), TextAnchor.UpperLeft);
-            SetAnchor(d.rectTransform, new Vector2(0.195f, 0.10f), new Vector2(0.68f, 0.55f));
-
-            // Ấp Trứng x1 & x10 buttons with Egg icon
-            int capturedRow = row;
-            MakeIconActionBtn(card.transform, "ẤP x1", null, "egg",
-                new Vector2(0.695f, 0.52f), new Vector2(0.975f, 0.91f), tier.glowColor * 0.78f,
-                () => HatchEggTier(capturedRow, 1), 11);
-
-            MakeIconActionBtn(card.transform, "ẤP x10", null, "star",
-                new Vector2(0.695f, 0.09f), new Vector2(0.975f, 0.48f), new Color(0.94f, 0.54f, 0.08f),
-                () => HatchEggTier(capturedRow, 10), 11);
-        }
-
-        void HatchEggTier(int tierIdx, int count)
-        {
-            tierIdx = Mathf.Clamp(tierIdx, 0, EggTiers.Length - 1);
-            var tier = EggTiers[tierIdx];
-
             for (int i = _resultGrid.childCount - 1; i >= 0; i--)
                 Destroy(_resultGrid.GetChild(i).gameObject);
 
-            float eMul = PokeLiveConfigManager.Current?.progression != null ? Mathf.Max(0.1f, PokeLiveConfigManager.Current.progression.eggRewardMult) : 1f;
-            _totalOpened += count;
+            float eMul = PokeLiveConfigManager.Current?.progression != null
+                ? Mathf.Max(0.1f, PokeLiveConfigManager.Current.progression.eggRewardMult)
+                : 1f;
+
+            var frameCache = new Dictionary<string, Sprite>();
+            int mythicCount = 0;
+
             for (int i = 0; i < count; i++)
             {
-                string label; string badge; Color col; Texture2D portrait;
-                float r = UnityEngine.Random.value;
+                string rolledTier = RollTierFromRates(cfg);
+                int rosterIdx = PickRandomPokemonOfTier(rolledTier);
+                var pet = DragonHeraPetUI.Roster[rosterIdx];
 
-                if (tierIdx >= 3 && r < 0.35f)
+                _lastHatchedRosterIdx = rosterIdx;
+                _lastHatchedSlug = pet.slug;
+                _lastHatchedName = pet.name;
+
+                // Grant useful progression materials into Pet 7-Tab alongside the hatched 3D Pokémon!
+                int bonusExp = Mathf.RoundToInt((3 + tierIdx * 3) * eMul);
+                PokePetProgressStore.ExpStones += bonusExp;
+                PokePetProgressStore.Berries += 2;
+                if (pet.tierLabel == "THẦN THOẠI" || pet.tierLabel == "CỰC ĐẠI")
                 {
-                    int qty = Mathf.RoundToInt(UnityEngine.Random.Range(35, 75) * eMul);
-                    if (tierIdx == 4)
-                    {
-                        int dm = Mathf.RoundToInt(UnityEngine.Random.Range(80, 160) * eMul);
-                        _phienSangThe += dm;
-                        PokePetProgressStore.ShardsDynamax += dm;
-                        label = $"Mảnh Dynamax\nx{dm}";
-                        badge = "CỰC ĐẠI";
-                        col = new Color(1f, 0.30f, 0.42f);
-                        portrait = PokeUiIconHelper.GetIconTexture("Pokedex/BagIcons/item_06", "star", col);
-                    }
-                    else
-                    {
-                        _shardCongHuong += qty;
-                        PokePetProgressStore.ShardsCongHuong += qty;
-                        label = $"Mảnh Cộng Hưởng\nx{qty}";
-                        badge = "CỘNG HƯỞNG";
-                        col = new Color(0.84f, 0.36f, 1f);
-                        portrait = PokeUiIconHelper.GetIconTexture("Pokedex/UI/pdx_badge_synergy", "shard", col);
-                    }
+                    mythicCount++;
+                    PokePetProgressStore.ShardsDynamax += Mathf.RoundToInt((25 + tierIdx * 12) * eMul);
                 }
-                else if (tierIdx >= 1 && r < 0.45f)
+                else if (pet.tierLabel == "CỘNG HƯỞNG")
+                    PokePetProgressStore.ShardsCongHuong += Mathf.RoundToInt((18 + tierIdx * 8) * eMul);
+                else if (pet.tierLabel == "BÁ CHỦ")
+                    PokePetProgressStore.ShardsBaChu += Mathf.RoundToInt((15 + tierIdx * 6) * eMul);
+
+                // Build crisp ornate hatched card
+                var tile = Box(_resultGrid, Vector2.zero, Vector2.one, new Color(0.05f, 0.14f, 0.28f, 0.98f), Color.clear, 0f);
+                string fRes = GetTierFrameRes(pet.tierLabel);
+                if (!frameCache.TryGetValue(fRes, out var fSp))
                 {
-                    int qty = Mathf.RoundToInt(UnityEngine.Random.Range(25, 55) * eMul);
-                    _shardBaChu += qty;
-                    PokePetProgressStore.ShardsBaChu += qty;
-                    label = $"Mảnh Bá Chủ\nx{qty}";
-                    badge = "BÁ CHỦ";
-                    col = new Color(1f, 0.58f, 0.14f);
-                    portrait = PokeUiIconHelper.GetIconTexture("Pokedex/UI/pdx_badge_overlord", "shard", col);
+                    fSp = LoadPdxSprite(fRes);
+                    frameCache[fRes] = fSp;
                 }
-                else
+                if (fSp != null)
                 {
-                    var p = PetPool16[UnityEngine.Random.Range(0, PetPool16.Length)];
-                    _unlockedPets.Add(p.slug);
-                    _lastHatchedSlug = p.slug;
-                    _lastHatchedName = p.name;
-                    PokePetProgressStore.ExpStones += 4;
-                    PokePetProgressStore.Berries += 2;
-                    label = p.name + "\n(+4 Đá EXP)";
-                    badge = p.rarity;
-                    col = p.col;
-                    portrait = Resources.Load<Texture2D>("Pokedex/Heads/" + p.slug) ?? PokeUiIconHelper.GetIconTexture(null, "pokeball", col);
+                    var frm = new GameObject("Frame", typeof(RectTransform), typeof(Image));
+                    frm.transform.SetParent(tile.transform, false);
+                    var fi = frm.GetComponent<Image>();
+                    fi.sprite = fSp; fi.color = Color.white; fi.raycastTarget = false;
+                    SetAnchor(fi.rectTransform, new Vector2(0.06f, 0.27f), new Vector2(0.94f, 0.86f));
                 }
 
-                var tile = Box(_resultGrid, Vector2.zero, Vector2.one, new Color(0.06f, 0.20f, 0.38f, 0.96f), Color.clear, 0f);
+                // Tier badge pill
+                var bStrip = Box(tile.transform, new Vector2(0.04f, 0.85f), new Vector2(0.96f, 0.98f), new Color(0.02f, 0.06f, 0.15f, 0.88f), Color.clear, 0f);
+                Label(bStrip.transform, pet.tierLabel, 8, FontStyle.Bold, pet.tierColor, TextAnchor.MiddleCenter);
 
-                // Top rarity pill
-                var bStrip = Box(tile.transform, new Vector2(0.04f, 0.80f), new Vector2(0.96f, 0.96f), new Color(0.02f, 0.08f, 0.18f, 0.82f), Color.clear, 0f);
-                Label(bStrip.transform, badge, 9, FontStyle.Bold, col, TextAnchor.MiddleCenter);
+                // Real 160x160 Portrait
+                AddIconChild(tile.transform, DragonHeraPetUI.LoadPetPortrait(pet), new Vector2(0.14f, 0.31f), new Vector2(0.86f, 0.82f));
 
-                // Crisp Pet/Reward Portrait
-                AddIconChild(tile.transform, portrait, new Vector2(0.16f, 0.28f), new Vector2(0.84f, 0.78f));
-
-                // Name strip
-                var nTxt = Label(tile.transform, label, 10, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-                SetAnchor(nTxt.rectTransform, new Vector2(0.04f, 0.03f), new Vector2(0.96f, 0.28f));
+                // Name + Bonus strip
+                var nTxt = Label(tile.transform, $"{pet.name}\n<color=#88FFAA>+{bonusExp} EXP</color>", 9, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                SetAnchor(nTxt.rectTransform, new Vector2(0.03f, 0.02f), new Vector2(0.97f, 0.28f));
             }
 
-            _resultHeaderText.text = $"ĐÃ ẤP x{count} {tier.title.ToUpper()} — ĐÃ CỘNG VÀO KHO PET 7-TAB!";
-            _statsText.text = $"Bá Chủ: {PokePetProgressStore.ShardsBaChu}/300  |  CH: {PokePetProgressStore.ShardsCongHuong}/300  |  Dynamax: {PokePetProgressStore.ShardsDynamax}/1000  |  EXP: {PokePetProgressStore.ExpStones}";
+            string hi = mythicCount > 0 ? $" • NỔ {mythicCount} SIÊU THẦN!" : "";
+            _resultHeaderText.text = $"ĐÃ TRỪ {cost:N0} {unitName.ToUpper()} — ẤP x{count} {cfg.title.ToUpper()}{hi}";
+            RefreshBalancesAndCards();
 
-            MubiMusicManager.Instance?.PlaySFX(tierIdx >= 3 ? "sfx_evolve" : "sfx_claim");
-            MubiSkillVFXManager.Instance?.PlaySkillBurst("egg_" + tier.itemId, new Vector2(0.68f, 0.50f), tier.glowColor);
+            Color glow = TierColors[Mathf.Clamp(tierIdx, 0, TierColors.Length - 1)];
+            MubiMusicManager.Instance?.PlaySFX(mythicCount > 0 || tierIdx >= 3 ? "sfx_evolve" : "sfx_claim");
+            MubiSkillVFXManager.Instance?.PlaySkillBurst("egg_" + cfg.itemId, new Vector2(0.72f, 0.50f), glow);
         }
 
-        static void MakeIconActionBtn(Transform parent, string label, string resPath, string fallbackKind, Vector2 min, Vector2 max, Color bg, UnityEngine.Events.UnityAction onClick, int fontSize = 13)
+        private static string RollTierFromRates(LiveEggTierCfg c)
+        {
+            float w1 = Mathf.Max(0f, c.rateThuong);
+            float w2 = Mathf.Max(0f, c.rateHiem);
+            float w3 = Mathf.Max(0f, c.rateSsr);
+            float w4 = Mathf.Max(0f, c.rateBaChu);
+            float w5 = Mathf.Max(0f, c.rateCongHuong);
+            float w6 = Mathf.Max(0f, c.rateCucDai);
+            float w7 = Mathf.Max(0f, c.rateThanThoai);
+            float total = w1 + w2 + w3 + w4 + w5 + w6 + w7;
+            if (total <= 0.001f) return "SSR";
+
+            float roll = UnityEngine.Random.Range(0f, total);
+            if ((roll -= w7) < 0f) return "THẦN THOẠI";
+            if ((roll -= w6) < 0f) return "CỰC ĐẠI";
+            if ((roll -= w5) < 0f) return "CỘNG HƯỞNG";
+            if ((roll -= w4) < 0f) return "BÁ CHỦ";
+            if ((roll -= w3) < 0f) return "SSR";
+            if ((roll -= w2) < 0f) return "HIẾM";
+            return "THƯỜNG";
+        }
+
+        private static int PickRandomPokemonOfTier(string targetTier)
+        {
+            var matches = new List<int>();
+            var roster = DragonHeraPetUI.Roster;
+            for (int i = 0; i < roster.Length; i++)
+            {
+                if (roster[i].tierLabel == targetTier)
+                    matches.Add(i);
+            }
+            if (matches.Count > 0)
+                return matches[UnityEngine.Random.Range(0, matches.Count)];
+            return UnityEngine.Random.Range(0, roster.Length);
+        }
+
+        static GameObject MakeActionBtn(Transform parent, string label, Vector2 min, Vector2 max, Color bg, UnityEngine.Events.UnityAction onClick, int fontSize = 12)
         {
             var go = Box(parent, min, max, bg, Color.clear, 0f);
             go.AddComponent<Button>().onClick.AddListener(onClick);
-            AddIconChild(go.transform, PokeUiIconHelper.GetIconTexture(resPath, fallbackKind, bg), new Vector2(0.05f, 0.12f), new Vector2(0.28f, 0.88f));
-            var lbl = Label(go.transform, label, fontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-            SetAnchor(lbl.rectTransform, new Vector2(0.28f, 0.04f), new Vector2(0.96f, 0.96f));
+            Label(go.transform, label, fontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            return go;
         }
 
         static void AddIconChild(Transform parent, Texture2D tex, Vector2 aMin, Vector2 aMax)
@@ -321,7 +546,10 @@ namespace MubiPokemonUI
         static GameObject Box(Transform parent, Vector2 aMin, Vector2 aMax, Color bg, Color border, float thick)
         {
             var go = new GameObject("ChestBox"); go.transform.SetParent(parent, false);
-            var img = go.AddComponent<Image>(); img.color = bg;
+            var img = go.AddComponent<Image>();
+            img.sprite = MubiTheme.RoundedSprite;
+            img.type = Image.Type.Sliced;
+            img.color = bg;
             SetAnchor(img.rectTransform, aMin, aMax);
             if (thick > 0.05f && border.a > 0.01f)
             {

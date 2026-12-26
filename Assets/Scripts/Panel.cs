@@ -1,4 +1,4 @@
-﻿using Assets.src.g;
+using Assets.src.g;
 using Mod.CuongLe;
 using System;
 using System.Collections.Generic;
@@ -1784,6 +1784,13 @@ public class Panel : IActionListener, IChatable
 
     public void show()
     {
+        if (type == 2 && !MubiPokemonUI.PokeMonDragonHeraBagUI.AllowLegacyNroMenuOnce)
+        {
+            isShow = false;
+            isClose = true;
+            MubiPokemonUI.PokeMonDragonHeraBagUI.Open(1);
+            return;
+        }
         if (GameCanvas.isTouch)
         {
             cmdClose.x = 198;

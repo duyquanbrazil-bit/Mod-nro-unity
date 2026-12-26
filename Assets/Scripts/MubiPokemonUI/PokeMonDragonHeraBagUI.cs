@@ -10,15 +10,15 @@ namespace MubiPokemonUI
     using Sprite = UnityEngine.Sprite;
 
     /// <summary>
-    /// Dragon Hera-style Character, Equipment (10 real arrItemBody slots) & Bag UI.
-    /// - Fixed centered 1140x620 layout inside 1280x720 reference canvas (zero distortion on ultra-wide phones).
-    /// - Reads REAL equipped items from Char.myCharz().arrItemBody[0..9] with SmallImage icons & full ItemOption stats.
-    /// - Reads REAL bag items from Char.myCharz().arrItemBag with Equip / Use / Unequip via Service.gI().
-    /// - All 4 Top Tabs (HÀNH TRANG | THÔNG TIN | BANG HỘI | ĐỆ TỬ) display real live data.
+    /// Dragon Hera-style Character, 10 Equipment Slots, Hành Trang (Bag) & Rương Đồ (Chest) UI.
+    /// - Intercepts both top-left NRO Chest button (GameScr.actMenu) and NPC Chest (Panel.type == 2).
+    /// - Shows LIVE animated 3D Companion Pokémon over holographic sci-fi pedestal in the center showcase!
+    /// - 5 Tabs: HÀNH TRANG | RƯƠNG ĐỒ | THÔNG TIN | BANG HỘI | ĐỆ TỬ + "⚙ NRO" fallback button.
     /// </summary>
     public class PokeMonDragonHeraBagUI : MonoBehaviour
     {
         public static PokeMonDragonHeraBagUI Instance { get; private set; }
+        public static bool AllowLegacyNroMenuOnce = false;
 
         private enum BagFilter { All = 0, Equip = 1, EggShard = 2, Item = 3 }
 
@@ -26,6 +26,7 @@ namespace MubiPokemonUI
         {
             public bool isLiveItem;
             public bool isEquippedSlot;
+            public bool isBoxItem;
             public int slotIndex;
             public int id;
             public int iconId;
@@ -53,42 +54,41 @@ namespace MubiPokemonUI
             ("Vật phẩm",     "Pokedex/BagIcons/item_30",    "gift"),
         };
 
-        private static readonly Color FrameBlue = new Color(0.06f, 0.28f, 0.56f, 0.99f);
-        private static readonly Color PanelDark = new Color(0.04f, 0.14f, 0.30f, 0.98f);
-        private static readonly Color SlotBg = new Color(0.07f, 0.22f, 0.44f, 0.96f);
-        private static readonly Color TabOrange = new Color(0.95f, 0.54f, 0.10f, 1f);
-        private static readonly Color TabBlue = new Color(0.12f, 0.38f, 0.68f, 1f);
+        private static readonly Color FrameBlue = new Color(0.11f, 0.56f, 0.88f, 0.99f);
+        private static readonly Color PanelDark = new Color(0.04f, 0.15f, 0.32f, 0.98f);
+        private static readonly Color SlotBg = new Color(0.06f, 0.21f, 0.44f, 0.96f);
+        private static readonly Color TabOrange = new Color(0.96f, 0.56f, 0.10f, 1f);
+        private static readonly Color TabBlue = new Color(0.10f, 0.36f, 0.66f, 1f);
 
         private GameObject _root;
         private Canvas _canvas;
-        private int _activeTopTab = 0;
+        private int _activeTopTab = 0; // 0=Hành Trang, 1=Rương Đồ, 2=Thông Tin, 3=Bang Hội, 4=Đệ Tử
         private BagFilter _activeFilter = BagFilter.All;
 
         private readonly List<Image> _topTabBgs = new List<Image>();
         private readonly List<Image> _filterTabBgs = new List<Image>();
 
-        // Left Equipment slots (10 live slots bound to Char.myCharz().arrItemBody)
         private readonly RawImage[] _equipSlotIcons = new RawImage[10];
         private readonly Text[] _equipSlotTexts = new Text[10];
         private readonly Image[] _equipSlotTopBars = new Image[10];
-        private readonly Button[] _equipSlotBtns = new Button[10];
 
         private RawImage _centerPetPreview;
         private Text _centerHeroTitle;
         private Text _trainerStatsText;
 
-        // Right views for the 4 top tabs
         private GameObject _rightBagView;
         private GameObject _rightInfoView;
         private Text _rightInfoText;
+        private Text _bagHeaderNote;
         private Transform _gridParent;
 
-        // Detail Popup
         private GameObject _detailPopup;
         private RawImage _detailIcon;
         private Text _detailName;
         private Text _detailDesc;
         private Text _detailUseBtnText;
+        private GameObject _detailChestBtn;
+        private Text _detailChestBtnText;
         private DisplayBagEntry _selectedEntry;
 
         private readonly List<(RawImage img, int iconId, Texture2D fallback)> _pendingSmallIcons = new List<(RawImage, int, Texture2D)>();
@@ -104,8 +104,20 @@ namespace MubiPokemonUI
 
         private void Update()
         {
-            if (!IsOpen || _pendingSmallIcons.Count == 0) return;
-            if (Time.unscaledTime < _nextIconPollTime) return;
+            if (!IsOpen) return;
+
+            // Keep live 3D Companion Pokémon spinning gently inside the Dragon Hera center showcase!
+            if (_centerPetPreview != null && DragonHeraPetUI.Roster.Length > 0)
+            {
+                int compIdx = Mathf.Clamp(PokePetProgressStore.ActiveCompanionRosterIndex, 0, DragonHeraPetUI.Roster.Length - 1);
+                var comp = DragonHeraPetUI.Roster[compIdx];
+                int form = PokePetProgressStore.GetForm(comp.slug);
+                var rt = PokeCompanion3DRig.Ensure().SyncAndGetTexture(comp, form, 1, 0f);
+                if (rt != null && _centerPetPreview.texture != rt)
+                    _centerPetPreview.texture = rt;
+            }
+
+            if (_pendingSmallIcons.Count == 0 || Time.unscaledTime < _nextIconPollTime) return;
             _nextIconPollTime = Time.unscaledTime + 0.35f;
 
             for (int i = _pendingSmallIcons.Count - 1; i >= 0; i--)
@@ -125,7 +137,7 @@ namespace MubiPokemonUI
                 DontDestroyOnLoad(go);
                 Instance = go.AddComponent<PokeMonDragonHeraBagUI>();
             }
-            Instance._activeTopTab = Mathf.Clamp(tabIndex, 0, 3);
+            Instance._activeTopTab = Mathf.Clamp(tabIndex, 0, 4);
             Instance.Open((Transform)null);
         }
 
@@ -168,76 +180,122 @@ namespace MubiPokemonUI
 
             _root = new GameObject("DHBagRoot", typeof(RectTransform), typeof(Image));
             _root.transform.SetParent(cgo.transform, false);
-            _root.GetComponent<Image>().color = new Color(0.02f, 0.05f, 0.12f, 0.86f);
+            _root.GetComponent<Image>().color = new Color(0.01f, 0.04f, 0.11f, 0.86f);
             Stretch(_root.GetComponent<RectTransform>());
 
-            // Perfectly centered 1140x628 Dragon Hera Window (never misaligned on 20:9 phones!)
+            // Authentic Dragon Hera Sky-Blue Outer Glossy Frame (centered 1160x640)
             var win = new GameObject("DHWindow", typeof(RectTransform), typeof(Image));
             win.transform.SetParent(_root.transform, false);
-            win.GetComponent<Image>().color = FrameBlue;
+            var winImg = win.GetComponent<Image>();
+            winImg.color = FrameBlue;
+            var winOut = win.AddComponent<Outline>();
+            winOut.effectColor = new Color(0.55f, 0.92f, 1f, 0.95f);
+            winOut.effectDistance = new Vector2(2.5f, -2.5f);
             var wrt = win.GetComponent<RectTransform>();
             wrt.anchorMin = new Vector2(0.5f, 0.5f);
             wrt.anchorMax = new Vector2(0.5f, 0.5f);
-            wrt.sizeDelta = new Vector2(1140f, 628f);
+            wrt.sizeDelta = new Vector2(1160f, 640f);
 
-            // Top Header Strip with 4 balanced tabs + Close X
-            var hdr = Box(win.transform, new Vector2(0f, 0.895f), new Vector2(1f, 1f), new Color(0.04f, 0.18f, 0.38f, 1f));
-            string[] topTabs = { "HÀNH TRANG", "THÔNG TIN", "BANG HỘI", "ĐỆ TỬ" };
+            // Top Header Strip with 5 Dragon Hera Tabs + Legacy NRO Menu + Close X
+            var hdr = Box(win.transform, new Vector2(0f, 0.892f), new Vector2(1f, 1f), new Color(0.05f, 0.24f, 0.48f, 1f));
+            string[] topTabs = { "HÀNH TRANG", "RƯƠNG ĐỒ", "THÔNG TIN", "BANG HỘI", "ĐỆ TỬ" };
             _topTabBgs.Clear();
+            Sprite tabGoldSp = Resources.Load<Sprite>("Pokedex/UI/pdx_tab_wide_gold");
+            Sprite tabBlueSp = Resources.Load<Sprite>("Pokedex/UI/pdx_tab_wide_blue");
             for (int i = 0; i < topTabs.Length; i++)
             {
                 int idx = i;
-                float x0 = 0.015f + i * 0.215f;
-                float x1 = x0 + 0.205f;
-                var tb = Box(hdr.transform, new Vector2(x0, 0.12f), new Vector2(x1, 0.88f), i == 0 ? TabOrange : TabBlue);
-                _topTabBgs.Add(tb.GetComponent<Image>());
-                Label(tb.transform, topTabs[i], 14, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                float x0 = 0.012f + i * 0.165f;
+                float x1 = x0 + 0.158f;
+                var tb = Box(hdr.transform, new Vector2(x0, 0.10f), new Vector2(x1, 0.90f), i == 0 ? TabOrange : TabBlue);
+                var tbImg = tb.GetComponent<Image>();
+                if (tabBlueSp != null && tabGoldSp != null)
+                {
+                    tbImg.sprite = i == 0 ? tabGoldSp : tabBlueSp;
+                    tbImg.color = Color.white;
+                }
+                else
+                {
+                    var o = tb.AddComponent<Outline>(); o.effectColor = new Color(0.7f, 0.95f, 1f, 0.6f);
+                }
+                _topTabBgs.Add(tbImg);
+                Label(tb.transform, topTabs[i], 13, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
                 tb.AddComponent<Button>().onClick.AddListener(() => SelectTopTab(idx));
             }
 
+            // Compact "⚙ NRO" button for accessing Chức năng / Đổi khu / Cài đặt when needed
+            var nroBtn = Box(hdr.transform, new Vector2(0.842f, 0.14f), new Vector2(0.928f, 0.86f), new Color(0.14f, 0.34f, 0.56f, 1f));
+            var nroOut = nroBtn.AddComponent<Outline>(); nroOut.effectColor = new Color(0.55f, 0.88f, 1f, 0.8f);
+            Label(nroBtn.transform, "⚙ NRO", 12, FontStyle.Bold, new Color(1f, 0.92f, 0.45f), TextAnchor.MiddleCenter);
+            nroBtn.AddComponent<Button>().onClick.AddListener(() =>
+            {
+                Close();
+                AllowLegacyNroMenuOnce = true;
+                try { GameScr.gI().actMenu(); } catch { AllowLegacyNroMenuOnce = false; }
+            });
+
+            // Close X Icon Button
             var closeGo = new GameObject("BtnClose", typeof(RectTransform), typeof(Image), typeof(Button));
             closeGo.transform.SetParent(hdr.transform, false);
-            SetAnchor(closeGo.GetComponent<RectTransform>(), new Vector2(0.935f, 0.12f), new Vector2(0.988f, 0.88f));
-            closeGo.GetComponent<Image>().color = new Color(0.84f, 0.18f, 0.24f, 1f);
-            Label(closeGo.transform, "✕", 22, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            SetAnchor(closeGo.GetComponent<RectTransform>(), new Vector2(0.938f, 0.08f), new Vector2(0.992f, 0.92f));
+            var cImg = closeGo.GetComponent<Image>();
+            cImg.sprite = PokeUiIconHelper.GetIconSprite("Pokedex/UI/pdx_btn_close", "close", new Color(0.92f, 0.22f, 0.26f));
+            cImg.preserveAspect = true;
             closeGo.GetComponent<Button>().onClick.AddListener(Close);
 
-            // ==================== LEFT PANEL: 10 REAL EQUIPMENT SLOTS + HERO/COMPANION ====================
-            var left = Box(win.transform, new Vector2(0.014f, 0.022f), new Vector2(0.455f, 0.880f), PanelDark);
+            // ==================== LEFT PANEL: 10 REAL EQUIPMENT SLOTS + LIVE 3D COMPANION SHOWCASE ====================
+            var left = Box(win.transform, new Vector2(0.012f, 0.020f), new Vector2(0.458f, 0.878f), PanelDark);
+            left.AddComponent<Outline>().effectColor = new Color(0.35f, 0.82f, 1f, 0.7f);
 
-            // Center Showcase (Clean deep-space backdrop + active Companion Pokémon + Hero Name)
-            var centerBox = Box(left.transform, new Vector2(0.22f, 0.255f), new Vector2(0.78f, 0.975f), new Color(0.03f, 0.10f, 0.24f, 1f));
-            var petPreGo = new GameObject("CenterPetPreview", typeof(RectTransform), typeof(RawImage));
+            // Center Showcase with AAA Hologram Pedestal Backdrop + LIVE 3D Companion Pokémon!
+            var centerBox = Box(left.transform, new Vector2(0.215f, 0.250f), new Vector2(0.785f, 0.976f), new Color(0.03f, 0.10f, 0.24f, 1f));
+            centerBox.AddComponent<Outline>().effectColor = new Color(0.28f, 0.84f, 1f, 0.85f);
+
+            var stageBgTex = Resources.Load<Texture2D>("UI/Pet7Tabs/tab_01_attribute");
+            if (stageBgTex != null)
+            {
+                var bgGo = new GameObject("StageBackdrop", typeof(RectTransform), typeof(RawImage));
+                bgGo.transform.SetParent(centerBox.transform, false);
+                var bgRi = bgGo.GetComponent<RawImage>();
+                bgRi.texture = stageBgTex;
+                bgRi.uvRect = new Rect(0.10f, 0.06f, 0.48f, 0.88f); // Crops right onto the glowing circular hologram pedestal!
+                bgRi.raycastTarget = false;
+                Stretch(bgRi.rectTransform);
+            }
+
+            var petPreGo = new GameObject("CenterPet3DPreview", typeof(RectTransform), typeof(RawImage));
             petPreGo.transform.SetParent(centerBox.transform, false);
             _centerPetPreview = petPreGo.GetComponent<RawImage>();
             _centerPetPreview.raycastTarget = false;
-            SetAnchor(_centerPetPreview.rectTransform, new Vector2(0.14f, 0.22f), new Vector2(0.86f, 0.88f));
+            SetAnchor(_centerPetPreview.rectTransform, new Vector2(0.04f, 0.16f), new Vector2(0.96f, 0.94f));
 
-            var heroBar = Box(centerBox.transform, new Vector2(0f, 0f), new Vector2(1f, 0.21f), new Color(0.02f, 0.06f, 0.16f, 0.92f));
+            var heroBar = Box(centerBox.transform, new Vector2(0f, 0f), new Vector2(1f, 0.19f), new Color(0.02f, 0.07f, 0.18f, 0.88f));
             _centerHeroTitle = Label(heroBar.transform, "HUẤN LUYỆN VIÊN\nSức mạnh: 0", 11, FontStyle.Bold, new Color(1f, 0.92f, 0.36f), TextAnchor.MiddleCenter);
 
             // 10 REAL Equipment Slots (5 Left: 0..4, 5 Right: 5..9)
             for (int r = 0; r < 5; r++)
             {
-                float y1 = 0.975f - r * 0.146f;
-                float y0 = y1 - 0.132f;
-                BuildEquipSlot(left.transform, r, new Vector2(0.02f, y0), new Vector2(0.205f, y1));
-                BuildEquipSlot(left.transform, r + 5, new Vector2(0.795f, y0), new Vector2(0.98f, y1));
+                float y1 = 0.976f - r * 0.147f;
+                float y0 = y1 - 0.133f;
+                BuildEquipSlot(left.transform, r, new Vector2(0.018f, y0), new Vector2(0.202f, y1));
+                BuildEquipSlot(left.transform, r + 5, new Vector2(0.798f, y0), new Vector2(0.982f, y1));
             }
 
-            // Bottom Character Currency & Quick Stats Card
-            var statCard = Box(left.transform, new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.235f), new Color(0.06f, 0.20f, 0.40f, 0.98f));
-            var avBox = Box(statCard.transform, new Vector2(0.02f, 0.10f), new Vector2(0.20f, 0.90f), new Color(0.04f, 0.13f, 0.28f, 0.95f));
+            // Bottom Character Currency Card (Dragon Hera bright white-blue strip)
+            var statCard = Box(left.transform, new Vector2(0.018f, 0.018f), new Vector2(0.982f, 0.232f), new Color(0.92f, 0.97f, 1f, 0.98f));
+            statCard.AddComponent<Outline>().effectColor = new Color(0.18f, 0.54f, 0.86f, 1f);
+            var avBox = Box(statCard.transform, new Vector2(0.02f, 0.10f), new Vector2(0.20f, 0.90f), new Color(0.14f, 0.44f, 0.78f, 1f));
             AddIconChild(avBox.transform, PokeUiIconHelper.GetIconTexture("Pokedex/UI/pdx_btn_pokeball_gold", "pokeball", TabOrange),
-                new Vector2(0.08f, 0.08f), new Vector2(0.92f, 0.92f));
+                new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f));
 
-            _trainerStatsText = Label(statCard.transform, "POKÉMON TRAINER", 11, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
+            _trainerStatsText = Label(statCard.transform, "POKÉMON TRAINER", 11, FontStyle.Bold, new Color(0.06f, 0.18f, 0.36f), TextAnchor.MiddleLeft);
             SetAnchor(_trainerStatsText.rectTransform, new Vector2(0.22f, 0.06f), new Vector2(0.98f, 0.94f));
 
-            // ==================== RIGHT PANEL: BAG GRID (TAB 0) & INFO VIEWS (TABS 1..3) ====================
-            var right = Box(win.transform, new Vector2(0.468f, 0.022f), new Vector2(0.986f, 0.880f), PanelDark);
+            // ==================== RIGHT PANEL: BAG / CHEST GRID & INFO VIEWS ====================
+            var right = Box(win.transform, new Vector2(0.468f, 0.020f), new Vector2(0.988f, 0.878f), PanelDark);
+            right.AddComponent<Outline>().effectColor = new Color(0.35f, 0.82f, 1f, 0.7f);
 
-            // --- TAB 0: BAG VIEW ---
+            // --- TAB 0 (HÀNH TRANG) & TAB 1 (RƯƠNG ĐỒ): SHARED GRID VIEW ---
             _rightBagView = new GameObject("RightBagView", typeof(RectTransform));
             _rightBagView.transform.SetParent(right.transform, false);
             Stretch(_rightBagView.GetComponent<RectTransform>());
@@ -246,9 +304,10 @@ namespace MubiPokemonUI
             for (int i = 0; i < FilterDefs.Length; i++)
             {
                 int fIdx = i;
-                float x0 = 0.018f + i * 0.244f;
-                float x1 = x0 + 0.232f;
-                var ft = Box(_rightBagView.transform, new Vector2(x0, 0.895f), new Vector2(x1, 0.98f), i == 0 ? TabOrange : TabBlue);
+                float x0 = 0.016f + i * 0.244f;
+                float x1 = x0 + 0.234f;
+                var ft = Box(_rightBagView.transform, new Vector2(x0, 0.900f), new Vector2(x1, 0.982f), i == 0 ? TabOrange : TabBlue);
+                ft.AddComponent<Outline>().effectColor = new Color(0.45f, 0.85f, 1f, 0.55f);
                 _filterTabBgs.Add(ft.GetComponent<Image>());
                 ft.AddComponent<Button>().onClick.AddListener(() => SelectFilter((BagFilter)fIdx));
 
@@ -258,7 +317,10 @@ namespace MubiPokemonUI
                 SetAnchor(ftLbl.rectTransform, new Vector2(0.26f, 0.04f), new Vector2(0.97f, 0.96f));
             }
 
-            var scrollGo = Box(_rightBagView.transform, new Vector2(0.018f, 0.02f), new Vector2(0.982f, 0.88f), new Color(0.03f, 0.11f, 0.24f, 0.98f));
+            var noteBar = Box(_rightBagView.transform, new Vector2(0.016f, 0.835f), new Vector2(0.984f, 0.892f), new Color(0.04f, 0.18f, 0.36f, 0.95f));
+            _bagHeaderNote = Label(noteBar.transform, "HÀNH TRANG: Chạm ô vật phẩm để Xem / Mặc / Sử Dụng / Cất Rương", 11, FontStyle.Bold, new Color(0.70f, 0.95f, 1f), TextAnchor.MiddleCenter);
+
+            var scrollGo = Box(_rightBagView.transform, new Vector2(0.016f, 0.018f), new Vector2(0.984f, 0.825f), new Color(0.03f, 0.11f, 0.24f, 0.98f));
             var srComp = scrollGo.AddComponent<ScrollRect>();
             srComp.horizontal = false; srComp.vertical = true; srComp.scrollSensitivity = 36f;
 
@@ -275,24 +337,23 @@ namespace MubiPokemonUI
             crt.anchorMin = new Vector2(0f, 1f); crt.anchorMax = new Vector2(1f, 1f); crt.pivot = new Vector2(0.5f, 1f);
             crt.offsetMin = Vector2.zero; crt.offsetMax = Vector2.zero;
 
-            // Exact symmetric 5-column math for 568px right scroll viewport: 5*102 + 4*9 + 2*11 = 568px!
             var grid = content.GetComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(102f, 94f);
+            grid.cellSize = new Vector2(104f, 96f);
             grid.spacing = new Vector2(9f, 9f);
-            grid.padding = new RectOffset(11, 11, 10, 14);
+            grid.padding = new RectOffset(12, 12, 10, 14);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 5;
             content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             srComp.content = crt;
             _gridParent = content.transform;
 
-            // --- TABS 1..3: INFO / CLAN / DISCIPLE VIEW ---
-            _rightInfoView = Box(right.transform, new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.98f), new Color(0.03f, 0.11f, 0.24f, 0.98f));
+            // --- TABS 2..4: INFO / CLAN / DISCIPLE VIEW ---
+            _rightInfoView = Box(right.transform, new Vector2(0.018f, 0.018f), new Vector2(0.982f, 0.982f), new Color(0.03f, 0.11f, 0.24f, 0.98f));
             _rightInfoText = Label(_rightInfoView.transform, "", 14, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
             SetAnchor(_rightInfoText.rectTransform, new Vector2(0.04f, 0.14f), new Vector2(0.96f, 0.96f));
 
-            var openPetBtn = Box(_rightInfoView.transform, new Vector2(0.04f, 0.03f), new Vector2(0.52f, 0.12f), new Color(0.14f, 0.56f, 0.34f));
-            Label(openPetBtn.transform, "MỞ PET 7-TAB (ĐỔI / NÂNG CẤP PET)", 12, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            var openPetBtn = Box(_rightInfoView.transform, new Vector2(0.04f, 0.03f), new Vector2(0.56f, 0.12f), new Color(0.14f, 0.56f, 0.34f));
+            Label(openPetBtn.transform, "MỞ PET 7-TAB (ĐỔI / NÂNG CẤP PET 3D)", 12, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
             openPetBtn.AddComponent<Button>().onClick.AddListener(() =>
             {
                 Close();
@@ -309,6 +370,9 @@ namespace MubiPokemonUI
         private void BuildEquipSlot(Transform parent, int slotIdx, Vector2 aMin, Vector2 aMax)
         {
             var slotGo = Box(parent, aMin, aMax, SlotBg);
+            var outl = slotGo.AddComponent<Outline>();
+            outl.effectColor = new Color(0.32f, 0.78f, 1f, 0.65f);
+
             var bar = Box(slotGo.transform, new Vector2(0.06f, 0.93f), new Vector2(0.94f, 1f), new Color(0.25f, 0.65f, 0.95f));
             bar.GetComponent<Image>().raycastTarget = false;
             _equipSlotTopBars[slotIdx] = bar.GetComponent<Image>();
@@ -317,24 +381,24 @@ namespace MubiPokemonUI
             icoGo.transform.SetParent(slotGo.transform, false);
             var ri = icoGo.GetComponent<RawImage>();
             ri.raycastTarget = false;
-            SetAnchor(ri.rectTransform, new Vector2(0.18f, 0.28f), new Vector2(0.82f, 0.90f));
+            SetAnchor(ri.rectTransform, new Vector2(0.16f, 0.28f), new Vector2(0.84f, 0.90f));
             _equipSlotIcons[slotIdx] = ri;
 
-            var lbl = Label(slotGo.transform, EquipSlotLabels[slotIdx], 8, FontStyle.Bold, new Color(0.88f, 0.95f, 1f), TextAnchor.MiddleCenter);
+            var lbl = Label(slotGo.transform, EquipSlotLabels[slotIdx], 8, FontStyle.Bold, new Color(0.90f, 0.96f, 1f), TextAnchor.MiddleCenter);
             SetAnchor(lbl.rectTransform, new Vector2(0.03f, 0.02f), new Vector2(0.97f, 0.28f));
             _equipSlotTexts[slotIdx] = lbl;
 
             int captured = slotIdx;
-            var btn = slotGo.AddComponent<Button>();
-            btn.onClick.AddListener(() => OnClickEquipSlot(captured));
-            _equipSlotBtns[slotIdx] = btn;
+            slotGo.AddComponent<Button>().onClick.AddListener(() => OnClickEquipSlot(captured));
         }
 
         private void BuildDetailPopup(Transform parent)
         {
-            _detailPopup = Box(parent, new Vector2(0.24f, 0.16f), new Vector2(0.76f, 0.84f), new Color(0.03f, 0.10f, 0.24f, 0.99f));
-            var hdr = Box(_detailPopup.transform, new Vector2(0f, 0.84f), new Vector2(1f, 1f), new Color(0.08f, 0.26f, 0.52f, 1f));
-            _detailName = Label(hdr.transform, "CHI TIẾT TRANG BỊ / VẬT PHẨM", 15, FontStyle.Bold, new Color(1f, 0.90f, 0.34f), TextAnchor.MiddleCenter);
+            _detailPopup = Box(parent, new Vector2(0.22f, 0.16f), new Vector2(0.78f, 0.84f), new Color(0.03f, 0.10f, 0.24f, 0.99f));
+            _detailPopup.AddComponent<Outline>().effectColor = new Color(0.45f, 0.90f, 1f, 0.95f);
+
+            var hdr = Box(_detailPopup.transform, new Vector2(0f, 0.84f), new Vector2(1f, 1f), new Color(0.08f, 0.28f, 0.56f, 1f));
+            _detailName = Label(hdr.transform, "CHI TIẾT VẬT PHẨM", 15, FontStyle.Bold, new Color(1f, 0.92f, 0.34f), TextAnchor.MiddleCenter);
 
             var icoBox = Box(_detailPopup.transform, new Vector2(0.04f, 0.44f), new Vector2(0.28f, 0.80f), new Color(0.06f, 0.18f, 0.36f, 1f));
             var icoGo = new GameObject("DetailIcon", typeof(RectTransform), typeof(RawImage));
@@ -346,12 +410,16 @@ namespace MubiPokemonUI
             _detailDesc = Label(_detailPopup.transform, "", 13, FontStyle.Normal, Color.white, TextAnchor.UpperLeft);
             SetAnchor(_detailDesc.rectTransform, new Vector2(0.31f, 0.20f), new Vector2(0.96f, 0.80f));
 
-            var useBtn = Box(_detailPopup.transform, new Vector2(0.06f, 0.04f), new Vector2(0.52f, 0.16f), new Color(0.16f, 0.66f, 0.36f));
-            _detailUseBtnText = Label(useBtn.transform, "SỬ DỤNG / MẶC", 13, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            var useBtn = Box(_detailPopup.transform, new Vector2(0.04f, 0.04f), new Vector2(0.37f, 0.16f), new Color(0.14f, 0.66f, 0.36f));
+            _detailUseBtnText = Label(useBtn.transform, "SỬ DỤNG / MẶC", 12, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
             useBtn.AddComponent<Button>().onClick.AddListener(OnConfirmUseOrEquip);
 
-            var closePop = Box(_detailPopup.transform, new Vector2(0.56f, 0.04f), new Vector2(0.94f, 0.16f), new Color(0.76f, 0.20f, 0.24f));
-            Label(closePop.transform, "ĐÓNG", 13, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            _detailChestBtn = Box(_detailPopup.transform, new Vector2(0.39f, 0.04f), new Vector2(0.69f, 0.16f), new Color(0.86f, 0.50f, 0.10f));
+            _detailChestBtnText = Label(_detailChestBtn.transform, "CẤT RƯƠNG", 12, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            _detailChestBtn.AddComponent<Button>().onClick.AddListener(OnConfirmChestTransfer);
+
+            var closePop = Box(_detailPopup.transform, new Vector2(0.71f, 0.04f), new Vector2(0.96f, 0.16f), new Color(0.76f, 0.20f, 0.24f));
+            Label(closePop.transform, "ĐÓNG", 12, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
             closePop.AddComponent<Button>().onClick.AddListener(() => _detailPopup.SetActive(false));
 
             _detailPopup.SetActive(false);
@@ -370,7 +438,8 @@ namespace MubiPokemonUI
                 {
                     Color rCol = ResolveItemRarity(it);
                     _equipSlotTopBars[i].color = rCol;
-                    _equipSlotTexts[i].text = Shorten(it.template.name, 11);
+                    _equipSlotTexts[i].text = Shorten(it.template.name, 10);
+                    _equipSlotTexts[i].color = new Color(1f, 0.94f, 0.55f);
                     Texture2D fb = PokeUiIconHelper.GetIconTexture(null, "equip", rCol);
                     if (!TryApplySmallImage(_equipSlotIcons[i], it.template.iconID, true))
                     {
@@ -381,9 +450,10 @@ namespace MubiPokemonUI
                 }
                 else
                 {
-                    _equipSlotTopBars[i].color = new Color(0.22f, 0.38f, 0.56f, 0.65f);
+                    _equipSlotTopBars[i].color = new Color(0.22f, 0.42f, 0.66f);
                     _equipSlotTexts[i].text = EquipSlotLabels[i];
-                    _equipSlotIcons[i].texture = PokeUiIconHelper.GetIconTexture(null, i < 5 ? "equip" : "star", new Color(0.35f, 0.55f, 0.78f));
+                    _equipSlotTexts[i].color = new Color(0.75f, 0.88f, 1f);
+                    _equipSlotIcons[i].texture = PokeUiIconHelper.GetIconTexture(null, i < 5 ? "equip" : "swords", new Color(0.45f, 0.72f, 1f));
                     _equipSlotIcons[i].uvRect = new Rect(0f, 0f, 1f, 1f);
                 }
             }
@@ -391,30 +461,30 @@ namespace MubiPokemonUI
 
         private void OnClickEquipSlot(int slotIdx)
         {
-            MubiMusicManager.Instance?.PlaySFX("sfx_click");
-            Item it = null;
             try
             {
                 var body = Char.myCharz()?.arrItemBody;
-                if (body != null && slotIdx < body.Length) it = body[slotIdx];
+                if (body != null && slotIdx < body.Length && body[slotIdx] != null && body[slotIdx].template != null)
+                {
+                    ShowItemDetail(MakeLiveEntry(body[slotIdx], true, false, slotIdx));
+                    return;
+                }
             }
             catch { }
-
-            if (it == null || it.template == null)
-            {
-                ShowSimplePopup($"Ô TRANG BỊ: {EquipSlotLabels[slotIdx]}", "Hiện chưa mặc trang bị ở ô này.\nHãy chọn trang bị ở tab Hành Trang bên phải để mặc!");
-                return;
-            }
-
-            var entry = MakeLiveEntry(it, true, slotIdx);
-            ShowItemDetail(entry);
+            ShowSimplePopup($"Ô {EquipSlotLabels[slotIdx]}", "Chưa mặc trang bị ở ô này.\nChọn trang bị ở bảng Hành Trang bên phải rồi bấm MẶC TRANG BỊ!");
         }
 
         private void RefreshCenterPreviewAndStats()
         {
             int compIdx = Mathf.Clamp(PokePetProgressStore.ActiveCompanionRosterIndex, 0, DragonHeraPetUI.Roster.Length - 1);
             var comp = DragonHeraPetUI.Roster[compIdx];
-            if (_centerPetPreview != null) _centerPetPreview.texture = DragonHeraPetUI.LoadPetPortrait(comp);
+            if (_centerPetPreview != null)
+            {
+                int form = PokePetProgressStore.GetForm(comp.slug);
+                var rt = PokeCompanion3DRig.Ensure().SyncAndGetTexture(comp, form, 1, 0f);
+                _centerPetPreview.texture = rt != null ? (Texture)rt : DragonHeraPetUI.LoadPetPortrait(comp);
+                _centerPetPreview.uvRect = new Rect(0f, 0f, 1f, 1f);
+            }
 
             try
             {
@@ -422,30 +492,67 @@ namespace MubiPokemonUI
                 if (c != null)
                 {
                     string cName = string.IsNullOrEmpty(c.cName) ? "POKÉMON TRAINER" : c.cName;
+                    int goldBars = CountGoldBarsInBag();
                     if (_centerHeroTitle != null)
-                        _centerHeroTitle.text = $"{cName}  •  Đệ Pet: {comp.name}\n<color=#66FF88>Sức mạnh: {c.cPower:N0}</color>";
+                        _centerHeroTitle.text = $"{cName} • Pet 3D: {comp.name}\n<color=#66FF88>Sức mạnh: {c.cPower:N0}</color>";
                     if (_trainerStatsText != null)
                         _trainerStatsText.text =
-                            $"<b><color=#FFD700>{cName}</color></b>  |  HP: {c.cHP:N0}/{c.cHPFull:N0}\n" +
-                            $"Vàng: <color=#FFD700>{c.xu:N0}</color>  |  Ngọc: <color=#66FF88>{c.luong:N0}</color>\n" +
-                            $"<color=#88DDFF>Chạm 10 ô trang bị hoặc đồ bên phải để Xem / Mặc / Tháo!</color>";
+                            $"<b><color=#0B2A55>{cName}</color></b>  |  HP: {c.cHP:N0}/{c.cHPFull:N0}\n" +
+                            $"Vàng: <color=#B86200>{c.xu:N0}</color> | Ngọc: <color=#0D7A3F>{c.luong:N0}</color> | Thỏi Vàng: <color=#C87800>{goldBars}</color>\n" +
+                            $"<color=#1C5CA8>Chạm 10 ô trang bị hoặc vật phẩm để Mặc / Dùng / Cất Rương!</color>";
                     return;
                 }
             }
             catch { }
         }
 
+        public static int CountGoldBarsInBag()
+        {
+            int total = 0;
+            try
+            {
+                var bag = Char.myCharz()?.arrItemBag;
+                if (bag != null)
+                {
+                    for (int i = 0; i < bag.Length; i++)
+                    {
+                        var it = bag[i];
+                        if (it != null && it.template != null && it.template.id == 457)
+                            total += Mathf.Max(1, it.quantity);
+                    }
+                }
+            }
+            catch { }
+            return total;
+        }
+
         private void SelectTopTab(int idx)
         {
-            _activeTopTab = Mathf.Clamp(idx, 0, 3);
+            _activeTopTab = Mathf.Clamp(idx, 0, 4);
+            Sprite tabGoldSp = Resources.Load<Sprite>("Pokedex/UI/pdx_tab_wide_gold");
+            Sprite tabBlueSp = Resources.Load<Sprite>("Pokedex/UI/pdx_tab_wide_blue");
             for (int i = 0; i < _topTabBgs.Count; i++)
-                _topTabBgs[i].color = (i == _activeTopTab) ? TabOrange : TabBlue;
+            {
+                if (tabGoldSp != null && tabBlueSp != null)
+                {
+                    _topTabBgs[i].sprite = (i == _activeTopTab) ? tabGoldSp : tabBlueSp;
+                    _topTabBgs[i].color = Color.white;
+                }
+                else
+                {
+                    _topTabBgs[i].color = (i == _activeTopTab) ? TabOrange : TabBlue;
+                }
+            }
 
-            if (_activeTopTab == 0)
+            if (_activeTopTab == 0 || _activeTopTab == 1)
             {
                 _rightBagView.SetActive(true);
                 _rightInfoView.SetActive(false);
-                RefreshBagGrid();
+                if (_bagHeaderNote != null)
+                    _bagHeaderNote.text = _activeTopTab == 0
+                        ? "HÀNH TRANG: Chạm ô vật phẩm để Xem / Mặc / Sử Dụng / Cất vào Rương Đồ"
+                        : "RƯƠNG ĐỒ (arrItemBox): Chạm vật phẩm để Rút về Hành Trang";
+                RefreshBagOrBoxGrid(_activeTopTab == 1);
             }
             else
             {
@@ -465,26 +572,24 @@ namespace MubiPokemonUI
             var comp = DragonHeraPetUI.Roster[compIdx];
             PokePetProgressStore.GetScaledStats(comp.slug, comp.hp, comp.atk, comp.def, comp.spd, out int pHp, out int pAtk, out int pDef, out int pSpd, out int pPwr);
 
-            if (tabIdx == 1)
+            if (tabIdx == 2)
             {
                 string nm = c != null && !string.IsNullOrEmpty(c.cName) ? c.cName : "Huấn Luyện Viên";
                 _rightInfoText.text =
                     $"<size=18><color=#FFD700>THÔNG TIN NHÂN VẬT: {nm}</color></size>\n\n" +
                     (c != null
-                        ? $"• Sức mạnh: <color=#66FF88>{c.cPower:N0}</color>\n" +
-                          $"• Tiềm năng: <color=#44EEFF>{c.cTiemNang:N0}</color>\n" +
-                          $"• Sinh lực (HP): <color=#FF7777>{c.cHP:N0} / {c.cHPFull:N0}</color>\n" +
-                          $"• Năng lượng (KI): <color=#66CCFF>{c.cMP:N0} / {c.cMPFull:N0}</color>\n" +
+                        ? $"• Sức mạnh: <color=#66FF88>{c.cPower:N0}</color>   |   Tiềm năng: <color=#44EEFF>{c.cTiemNang:N0}</color>\n" +
+                          $"• Sinh lực (HP): <color=#FF7777>{c.cHP:N0} / {c.cHPFull:N0}</color>   |   KI: <color=#66CCFF>{c.cMP:N0} / {c.cMPFull:N0}</color>\n" +
                           $"• Sức đánh: <color=#FFAA44>{c.cDamFull:N0}</color>   |   Giáp: <color=#88CCFF>{c.cDefull:N0}</color>   |   Chí mạng: <color=#FF66AA>{c.cCriticalFull}%</color>\n" +
-                          $"• Vàng: <color=#FFD700>{c.xu:N0}</color>   |   Ngọc: <color=#66FF88>{c.luong:N0}</color>\n\n"
+                          $"• Vàng: <color=#FFD700>{c.xu:N0}</color>   |   Ngọc: <color=#66FF88>{c.luong:N0}</color>   |   Thỏi Vàng: <color=#FFCC33>{CountGoldBarsInBag()}</color>\n\n"
                         : "Chưa kết nối dữ liệu nhân vật.\n\n") +
                     $"<color=#FFD700>KHO MẢNH TIẾN HOÁ PET:</color>\n" +
-                    $"• Mảnh Bá Chủ: <b>{PokePetProgressStore.ShardsBaChu}</b> / 300\n" +
-                    $"• Mảnh Cộng Hưởng: <b>{PokePetProgressStore.ShardsCongHuong}</b> / 300\n" +
-                    $"• Mảnh Dynamax: <b>{PokePetProgressStore.ShardsDynamax}</b> / 1000\n" +
+                    $"• Mảnh Bá Chủ: <b>{PokePetProgressStore.ShardsBaChu}</b> / {PokePetProgressStore.ReqBaChuLive}\n" +
+                    $"• Mảnh Cộng Hưởng: <b>{PokePetProgressStore.ShardsCongHuong}</b> / {PokePetProgressStore.ReqCongHuongLive}\n" +
+                    $"• Mảnh Dynamax: <b>{PokePetProgressStore.ShardsDynamax}</b> / {PokePetProgressStore.ReqDynamaxLive}\n" +
                     $"• Đá EXP: {PokePetProgressStore.ExpStones}  |  Quả Berry: {PokePetProgressStore.Berries}  |  Sách KN: {PokePetProgressStore.SkillBooks}";
             }
-            else if (tabIdx == 2)
+            else if (tabIdx == 3)
             {
                 string clanTxt = (c != null && c.clan != null)
                     ? $"• Tên Bang Hội: <color=#FFD700>{c.clan.name}</color>\n• Khẩu hiệu: {c.clan.slogan}\n• Cấp độ: {c.clan.level}  |  Thành viên: {c.clan.currMember}/{c.clan.maxMember}\n• Sức mạnh bang: {c.clan.powerPoint:N0}"
@@ -496,17 +601,17 @@ namespace MubiPokemonUI
                 Char petSrv = null;
                 try { petSrv = Char.myPetz(); } catch { }
                 string srvInfo = (petSrv != null && petSrv.cPower > 0)
-                    ? $"• Đệ tử Server: <color=#66FF88>{petSrv.cName}</color> (Sức mạnh: {petSrv.cPower:N0}, HP: {petSrv.cHPFull:N0})\n  → Đã tự động thay thế model trên bản đồ thành Pokémon đồng hành!\n\n"
-                    : "• Bạn chưa có Đệ Tử Server (săn Boss nhận ngẫu nhiên), nhưng vẫn có thể dắt Pet Pokémon đi theo phụ ngay!\n\n";
+                    ? $"• Đệ tử Server: <color=#66FF88>{petSrv.cName}</color> (Sức mạnh: {petSrv.cPower:N0}, HP: {petSrv.cHPFull:N0})\n  → Đã tự động hiển thị bằng mô hình Pokémon 3D trên bản đồ!\n\n"
+                    : "• Chưa có Đệ Tử Server (hạ Boss rơi ngẫu nhiên), bạn vẫn đang dắt Pokémon 3D đi theo phụ!\n\n";
 
                 _rightInfoText.text =
-                    $"<size=18><color=#FFD700>ĐỆ TỬ & POKÉMON ĐỒNG HÀNH</color></size>\n\n" +
+                    $"<size=18><color=#FFD700>ĐỆ TỬ & POKÉMON 3D ĐỒNG HÀNH</color></size>\n\n" +
                     srvInfo +
-                    $"<color=#44EEFF>PET ĐANG DẮT THEO PHỤ:</color> <b>{comp.name}</b>\n" +
+                    $"<color=#44EEFF>PET 3D ĐANG DẮT THEO:</color> <b>{comp.name}</b>\n" +
                     $"• Hình thái: <color=#FFD700>{PokePetProgressStore.GetFormLabel(PokePetProgressStore.GetForm(comp.slug))}</color>\n" +
                     $"• Cấp độ: Lv.{PokePetProgressStore.GetLevel(comp.slug)}  |  Đột phá: {PokePetProgressStore.GetStars(comp.slug)}★  |  Thân mật: Lv.{PokePetProgressStore.GetFriendship(comp.slug)}\n" +
                     $"• Chỉ số chiến đấu: HP {pHp:N0} | ATK {pAtk:N0} | DEF {pDef:N0} | SPD {pSpd:N0}\n" +
-                    $"• Lực chiến: <color=#66FF88>{pPwr:N0}</color>  |  Trạng thái theo phụ: {(PokePetProgressStore.IsCompanionFollowing ? "<color=#66FF88>ĐANG BẬT ✓</color>" : "<color=#FF6666>ĐANG TẮT</color>")}";
+                    $"• Lực chiến: <color=#66FF88>{pPwr:N0}</color>  |  Theo phụ: {(PokePetProgressStore.IsCompanionFollowing ? "<color=#66FF88>ĐANG BẬT ✓</color>" : "<color=#FF6666>ĐANG TẮT</color>")}";
             }
         }
 
@@ -516,10 +621,10 @@ namespace MubiPokemonUI
             for (int i = 0; i < _filterTabBgs.Count; i++)
                 _filterTabBgs[i].color = (i == (int)filter) ? TabOrange : TabBlue;
             MubiMusicManager.Instance?.PlaySFX("sfx_click");
-            RefreshBagGrid();
+            RefreshBagOrBoxGrid(_activeTopTab == 1);
         }
 
-        private void RefreshBagGrid()
+        private void RefreshBagOrBoxGrid(bool isBox)
         {
             if (_gridParent == null) return;
             for (int i = _gridParent.childCount - 1; i >= 0; i--)
@@ -529,13 +634,14 @@ namespace MubiPokemonUI
             try
             {
                 var c = Char.myCharz();
-                if (c != null && c.arrItemBag != null)
+                Item[] arr = isBox ? c?.arrItemBox : c?.arrItemBag;
+                if (arr != null)
                 {
-                    for (int i = 0; i < c.arrItemBag.Length; i++)
+                    for (int i = 0; i < arr.Length; i++)
                     {
-                        Item it = c.arrItemBag[i];
+                        Item it = arr[i];
                         if (it == null || it.template == null) continue;
-                        var entry = MakeLiveEntry(it, false, i);
+                        var entry = MakeLiveEntry(it, false, isBox, i);
                         if (_activeFilter == BagFilter.All || entry.filterBucket == _activeFilter)
                             list.Add(entry);
                     }
@@ -545,7 +651,7 @@ namespace MubiPokemonUI
 
             if (list.Count == 0)
             {
-                var empty = Label(_gridParent, "Hành trang hiện không có vật phẩm trong mục này.", 14, FontStyle.Bold, new Color(0.80f, 0.90f, 1f), TextAnchor.MiddleCenter);
+                var empty = Label(_gridParent, isBox ? "Rương đồ hiện đang trống." : "Hành trang không có vật phẩm trong mục này.", 14, FontStyle.Bold, new Color(0.80f, 0.90f, 1f), TextAnchor.MiddleCenter);
                 empty.gameObject.AddComponent<LayoutElement>().minHeight = 60f;
                 return;
             }
@@ -553,9 +659,11 @@ namespace MubiPokemonUI
             foreach (var entry in list)
             {
                 var captured = entry;
-                var cell = new GameObject("Bag_" + entry.slotIndex, typeof(RectTransform), typeof(Image), typeof(Button));
+                var cell = new GameObject((isBox ? "Box_" : "Bag_") + entry.slotIndex, typeof(RectTransform), typeof(Image), typeof(Button));
                 cell.transform.SetParent(_gridParent, false);
                 cell.GetComponent<Image>().color = SlotBg;
+                var cOut = cell.AddComponent<Outline>();
+                cOut.effectColor = new Color(entry.rarityColor.r, entry.rarityColor.g, entry.rarityColor.b, 0.65f);
 
                 var bar = Box(cell.transform, new Vector2(0.08f, 0.94f), new Vector2(0.92f, 1f), entry.rarityColor);
                 bar.GetComponent<Image>().raycastTarget = false;
@@ -586,7 +694,7 @@ namespace MubiPokemonUI
             }
         }
 
-        private static DisplayBagEntry MakeLiveEntry(Item it, bool isEquipped, int slotIdx)
+        private static DisplayBagEntry MakeLiveEntry(Item it, bool isEquipped, bool isBox, int slotIdx)
         {
             int tid = it.template.id;
             int ttype = it.template.type;
@@ -624,6 +732,7 @@ namespace MubiPokemonUI
             {
                 isLiveItem = true,
                 isEquippedSlot = isEquipped,
+                isBoxItem = isBox,
                 slotIndex = slotIdx,
                 id = tid,
                 iconId = it.template.iconID,
@@ -642,7 +751,7 @@ namespace MubiPokemonUI
         {
             if (it == null || it.template == null) return Color.cyan;
             int opts = it.itemOption != null ? it.itemOption.Length : 0;
-            if (opts >= 5 || it.template.id >= 3953) return new Color(1f, 0.84f, 0.22f);
+            if (opts >= 5 || it.template.id >= 3953 || it.template.id == 457) return new Color(1f, 0.84f, 0.22f);
             if (opts >= 3) return new Color(0.84f, 0.36f, 1f);
             if (opts >= 1) return new Color(0.28f, 0.82f, 1f);
             return new Color(0.32f, 0.90f, 0.56f);
@@ -654,7 +763,22 @@ namespace MubiPokemonUI
             _detailPopup.SetActive(true);
             _detailName.text = entry.fullName;
             _detailDesc.text = entry.desc;
-            _detailUseBtnText.text = entry.isEquippedSlot ? "THÁO TRANG BỊ" : (entry.filterBucket == BagFilter.Equip ? "MẶC TRANG BỊ" : "SỬ DỤNG NGAY");
+            if (entry.isBoxItem)
+            {
+                _detailUseBtnText.text = "RÚT VỀ TÚI";
+                if (_detailChestBtn != null) _detailChestBtn.SetActive(false);
+            }
+            else if (entry.isEquippedSlot)
+            {
+                _detailUseBtnText.text = "THÁO TRANG BỊ";
+                if (_detailChestBtn != null) { _detailChestBtn.SetActive(true); _detailChestBtnText.text = "CẤT RƯƠNG"; }
+            }
+            else
+            {
+                _detailUseBtnText.text = entry.filterBucket == BagFilter.Equip ? "MẶC TRANG BỊ" : "SỬ DỤNG NGAY";
+                if (_detailChestBtn != null) { _detailChestBtn.SetActive(true); _detailChestBtnText.text = "CẤT RƯƠNG"; }
+            }
+
             Texture2D fb = PokeUiIconHelper.GetIconTexture(entry.fallbackIconPath, entry.fallbackKind, entry.rarityColor);
             if (!TryApplySmallImage(_detailIcon, entry.iconId, true))
             {
@@ -671,6 +795,7 @@ namespace MubiPokemonUI
             _detailName.text = title;
             _detailDesc.text = msg;
             _detailUseBtnText.text = "ĐÃ HIỂU";
+            if (_detailChestBtn != null) _detailChestBtn.SetActive(false);
             _detailIcon.texture = PokeUiIconHelper.GetIconTexture(null, "equip", Color.cyan);
             _detailIcon.uvRect = new Rect(0f, 0f, 1f, 1f);
         }
@@ -681,20 +806,30 @@ namespace MubiPokemonUI
             if (!_selectedEntry.isLiveItem) return;
             try
             {
-                if (_selectedEntry.isEquippedSlot)
-                {
-                    // Unequip body -> bag (type 5 in NRO Service.getItem)
-                    Service.gI().getItem(5, (sbyte)_selectedEntry.slotIndex);
-                }
+                if (_selectedEntry.isBoxItem)
+                    Service.gI().getItem(0, (sbyte)_selectedEntry.slotIndex); // BOX_BAG
+                else if (_selectedEntry.isEquippedSlot)
+                    Service.gI().getItem(5, (sbyte)_selectedEntry.slotIndex); // BODY_BAG
                 else if (_selectedEntry.filterBucket == BagFilter.Equip)
-                {
-                    // Equip bag -> body (type 4 in NRO Service.getItem)
-                    Service.gI().getItem(4, (sbyte)_selectedEntry.slotIndex);
-                }
+                    Service.gI().getItem(4, (sbyte)_selectedEntry.slotIndex); // BAG_BODY
                 else
-                {
                     Service.gI().useItem(0, 1, (sbyte)_selectedEntry.slotIndex, -1);
-                }
+                MubiMusicManager.Instance?.PlaySFX("sfx_claim");
+            }
+            catch { }
+            Invoke(nameof(DelayedRefreshAfterAction), 0.35f);
+        }
+
+        private void OnConfirmChestTransfer()
+        {
+            _detailPopup.SetActive(false);
+            if (!_selectedEntry.isLiveItem) return;
+            try
+            {
+                if (_selectedEntry.isEquippedSlot)
+                    Service.gI().getItem(3, (sbyte)_selectedEntry.slotIndex); // BODY_BOX
+                else if (!_selectedEntry.isBoxItem)
+                    Service.gI().getItem(1, (sbyte)_selectedEntry.slotIndex); // BAG_BOX
                 MubiMusicManager.Instance?.PlaySFX("sfx_claim");
             }
             catch { }
@@ -706,7 +841,8 @@ namespace MubiPokemonUI
             if (!IsOpen) return;
             RefreshEquipmentSlots();
             RefreshCenterPreviewAndStats();
-            if (_activeTopTab == 0) RefreshBagGrid();
+            if (_activeTopTab == 0 || _activeTopTab == 1)
+                RefreshBagOrBoxGrid(_activeTopTab == 1);
         }
 
         private static bool TryApplySmallImage(RawImage target, int iconId, bool requestIfMissing)

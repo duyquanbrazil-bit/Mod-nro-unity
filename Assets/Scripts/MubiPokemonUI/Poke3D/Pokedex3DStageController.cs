@@ -56,11 +56,10 @@ namespace PokeMaster.UI
         private float _currentYaw = -28f;
         private float _animTime;
 
-        // Camera framing matching media_1795685480522_76c42c11.jpg:
-        // Camera is shifted +0.90m to the right so the Pedestal & 3D Pokémon appear at left-center!
-        private Vector3 _camOffset = new Vector3(0.90f, 1.70f, -6.32f);
-        private Vector3 _lookOffset = new Vector3(0.90f, 0.86f, 0f);
-        private const float DefaultFov = 30f;
+        // Centered studio camera framing for crisp full-body 3D Pokémon over hologram pedestal UI backdrop
+        private Vector3 _camOffset = new Vector3(0f, 1.42f, -4.85f);
+        private Vector3 _lookOffset = new Vector3(0f, 0.88f, 0f);
+        private const float DefaultFov = 32f;
 
         public static Pokedex3DStageController Instance { get; private set; }
         public RenderTexture StageRenderTexture => _renderTexture;
@@ -204,6 +203,7 @@ namespace PokeMaster.UI
 
             if (_activePokemon != null && _activePokemon.root != null)
             {
+                SetLayerRecursiveInternal(_activePokemon.root, 30);
                 _activePokemon.root.SetActive(true);
                 EvaluateAnimation(_activePokemon, 0f);
                 PokedexVFXRuntime.PrewarmAndPlay(_activePokemon.root, _activePokemon.vfxSystems);
@@ -1147,189 +1147,26 @@ namespace PokeMaster.UI
             pedL.intensity = 0.72f;
             _pedestalLight = pedL;
 
-            // 2. Authentic 3D Curved Space Wall + Cosmic Nebula Fog + Hexagonal Force-Field + Starry Ceiling (100% Pokedaichien textures!)
-            Texture2D starfieldTex = LoadPdxStageTex("stage_starfield");
-            Texture2D cosmicNebulaTex = LoadPdxStageTex("stage_cosmic_nebula");
-            Texture2D nebulaFogTex = LoadPdxStageTex("stage_nebula_fog");
-            Texture2D hexGridTex = LoadPdxStageTex("stage_hex_grid");
-
-            var wallGo = new GameObject("PdxHexForceFieldWall");
-            wallGo.transform.SetParent(_stageRoot, false);
-            wallGo.transform.localPosition = new Vector3(0.92f, 0.96f, 2.9f);
-            var baseWallMat = CreateStageUnlitMaterial(starfieldTex, new Color(0.45f, 0.58f, 1.0f, 1f), false, false);
-            if (baseWallMat.HasProperty("_BaseMap")) baseWallMat.SetTextureScale("_BaseMap", new Vector2(2.0f, 1.0f));
-            wallGo.AddComponent<MeshFilter>().sharedMesh = BuildCurvedWallMesh(9.6f, 2.98f, 152f, 64);
-            var wallMr = wallGo.AddComponent<MeshRenderer>();
-            wallMr.sharedMaterial = baseWallMat;
-            wallMr.shadowCastingMode = ShadowCastingMode.Off;
-
-            var ceilGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            ceilGo.name = "PdxStarryCeiling";
-            SafeDestroy(ceilGo.GetComponent<Collider>());
-            ceilGo.transform.SetParent(_stageRoot, false);
-            ceilGo.transform.localPosition = new Vector3(0.92f, 3.65f, 4.3f);
-            ceilGo.transform.localScale = new Vector3(26f, 6f, 1f);
-            var ceilMat = CreateStageUnlitMaterial(starfieldTex, new Color(0.35f, 0.48f, 0.88f, 1f), false, false);
-            if (ceilMat.HasProperty("_BaseMap")) ceilMat.SetTextureScale("_BaseMap", new Vector2(4f, 1.5f));
-            ceilGo.GetComponent<MeshRenderer>().sharedMaterial = ceilMat;
-
-            if (cosmicNebulaTex != null)
-            {
-                _nebulaMat = CreateStageUnlitMaterial(cosmicNebulaTex, new Color(0.24f, 0.28f, 0.78f, 0.48f), true, true);
-                if (_nebulaMat.HasProperty("_BaseMap")) _nebulaMat.SetTextureScale("_BaseMap", new Vector2(1.4f, 1.0f));
-                var nebGo = new GameObject("PdxCosmicNebulaLayer");
-                nebGo.transform.SetParent(wallGo.transform, false);
-                nebGo.AddComponent<MeshFilter>().sharedMesh = BuildCurvedWallMesh(9.52f, 2.94f, 152f, 64);
-                nebGo.AddComponent<MeshRenderer>().sharedMaterial = _nebulaMat;
-            }
-            if (nebulaFogTex != null)
-            {
-                _fogLayer1Mat = CreateStageUnlitMaterial(nebulaFogTex, new Color(0.28f, 0.28f, 0.88f, 0.54f), true, true);
-                if (_fogLayer1Mat.HasProperty("_BaseMap")) _fogLayer1Mat.SetTextureScale("_BaseMap", new Vector2(2.0f, 1.1f));
-                var f1Go = new GameObject("PdxNebulaFog1");
-                f1Go.transform.SetParent(wallGo.transform, false);
-                f1Go.AddComponent<MeshFilter>().sharedMesh = BuildCurvedWallMesh(9.46f, 2.92f, 152f, 64);
-                f1Go.AddComponent<MeshRenderer>().sharedMaterial = _fogLayer1Mat;
-
-                _fogLayer2Mat = CreateStageUnlitMaterial(nebulaFogTex, new Color(0.14f, 0.56f, 1.0f, 0.44f), true, true);
-                if (_fogLayer2Mat.HasProperty("_BaseMap")) _fogLayer2Mat.SetTextureScale("_BaseMap", new Vector2(1.6f, 1.0f));
-                var f2Go = new GameObject("PdxNebulaFog2");
-                f2Go.transform.SetParent(wallGo.transform, false);
-                f2Go.AddComponent<MeshFilter>().sharedMesh = BuildCurvedWallMesh(9.40f, 2.92f, 152f, 64);
-                f2Go.AddComponent<MeshRenderer>().sharedMaterial = _fogLayer2Mat;
-            }
-            if (hexGridTex != null)
-            {
-                var hexMat = CreateStageUnlitMaterial(hexGridTex, new Color(0.20f, 0.68f, 1.0f, 0.30f), true, true);
-                if (hexMat.HasProperty("_BaseMap")) hexMat.SetTextureScale("_BaseMap", new Vector2(4.5f, 1.6f));
-                var hexGo = new GameObject("PdxHexGridOverlay");
-                hexGo.transform.SetParent(wallGo.transform, false);
-                hexGo.AddComponent<MeshFilter>().sharedMesh = BuildCurvedWallMesh(9.32f, 2.90f, 152f, 64);
-                hexGo.AddComponent<MeshRenderer>().sharedMaterial = hexMat;
-            }
-
-            Material rimMat = CreateStageUnlitMaterial(null, new Color(0.36f, 0.88f, 1f, 0.96f), true, true);
-            var topRim = new GameObject("WallTopCyanArc");
-            topRim.transform.SetParent(wallGo.transform, false);
-            topRim.transform.localPosition = new Vector3(0f, 1.48f, -0.02f);
-            topRim.AddComponent<MeshFilter>().sharedMesh = BuildCurvedWallMesh(9.28f, 0.055f, 152f, 64);
-            topRim.AddComponent<MeshRenderer>().sharedMaterial = rimMat;
-
-            var botRim = new GameObject("WallBottomCyanArc");
-            botRim.transform.SetParent(wallGo.transform, false);
-            botRim.transform.localPosition = new Vector3(0f, -1.48f, -0.02f);
-            botRim.AddComponent<MeshFilter>().sharedMesh = BuildCurvedWallMesh(9.28f, 0.055f, 152f, 64);
-            botRim.AddComponent<MeshRenderer>().sharedMaterial = rimMat;
-
-            // Deep Starry Space Floor (TE_DaDiTu_XingKong)
-            var floorGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            floorGo.name = "PdxStarryFloor";
-            SafeDestroy(floorGo.GetComponent<Collider>());
-            floorGo.transform.SetParent(_stageRoot, false);
-            floorGo.transform.localPosition = new Vector3(0.92f, -0.24f, 1.8f);
-            floorGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            floorGo.transform.localScale = new Vector3(24f, 18f, 1f);
-            var floorMat = CreateStageUnlitMaterial(starfieldTex, new Color(0.55f, 0.68f, 1f, 1f), false, false);
-            if (floorMat.HasProperty("_BaseMap")) floorMat.SetTextureScale("_BaseMap", new Vector2(4f, 4f));
-            floorGo.GetComponent<MeshRenderer>().sharedMaterial = floorMat;
-
-            // 3. Authentic 3D Inverted-Cone 3-Ring Holographic Pedestal at (0, 0, 0)
+            // 2. Clean Centered Pedestal Anchor & Turntable (rendered over AAA Hologram UI backdrop with pure alpha transparency)
             _pedestalRoot = new GameObject("PdxHoloPedestal").transform;
             _pedestalRoot.SetParent(_stageRoot, false);
             _pedestalRoot.localPosition = Vector3.zero;
 
-            Texture2D pedBandTex = LoadPdxStageTex("stage_pedestal_band");
-            Texture2D pedShaftsTex = LoadPdxStageTex("stage_pedestal_shafts");
-            Texture2D coreOrbTex = LoadPdxStageTex("stage_core_orb");
-            Texture2D ringSharpTex = LoadPdxStageTex("stage_ring_sharp");
-            Texture2D ringGlowTex = LoadPdxStageTex("stage_ring_glow");
-
-            var sharpRingMat = CreateStageUnlitMaterial(ringSharpTex, new Color(0.68f, 0.96f, 1f, 1.0f), true, true);
-            var glowRingMat = CreateStageUnlitMaterial(ringGlowTex, new Color(0.24f, 0.80f, 1f, 0.95f), true, true);
-            var floorRingMat = CreateStageUnlitMaterial(ringSharpTex, new Color(0.32f, 0.74f, 1f, 0.76f), true, true);
-
-            CreateDisc("FloorOuterRing", _pedestalRoot, new Vector3(0f, -0.22f, 0f), 2.58f, floorRingMat);
-            CreateDisc("FloorInnerRing", _pedestalRoot, new Vector3(0f, -0.215f, 0f), 1.32f, sharpRingMat);
-            CreateDisc("FloorCenterCoreOrb", _pedestalRoot, new Vector3(0f, -0.205f, 0f), 1.75f, CreateStageUnlitMaterial(coreOrbTex, new Color(0.42f, 0.90f, 1f, 0.96f), true, true));
-            CreateDisc("FloorCenterHotCore", _pedestalRoot, new Vector3(0f, -0.195f, 0f), 0.92f, CreateStageUnlitMaterial(coreOrbTex, new Color(0.82f, 0.98f, 1f, 0.85f), true, true));
-
-            var outerGroup = new GameObject("PdxOuterFunnelGroup").transform;
-            outerGroup.SetParent(_pedestalRoot, false);
-            outerGroup.localPosition = new Vector3(0f, -0.22f, 0f);
-            _upperHoloDisc = outerGroup;
-
-            var funnelGo = new GameObject("PdxInvertedConeDish");
-            funnelGo.transform.SetParent(outerGroup, false);
-            funnelGo.AddComponent<MeshFilter>().sharedMesh = BuildCylinderMesh(0.64f, 1.30f, 0.27f, 64);
-            funnelGo.AddComponent<MeshRenderer>().sharedMaterial = CreateStageUnlitMaterial(pedBandTex, new Color(0.20f, 0.72f, 1f, 0.54f), true, true);
-
-            var veilGo = new GameObject("PdxOuterVerticalVeil");
-            veilGo.transform.SetParent(outerGroup, false);
-            veilGo.AddComponent<MeshFilter>().sharedMesh = BuildCylinderMesh(1.28f, 1.30f, 0.27f, 64);
-            veilGo.AddComponent<MeshRenderer>().sharedMaterial = CreateStageUnlitMaterial(pedBandTex, new Color(0.16f, 0.62f, 1f, 0.30f), true, true);
-
-            CreateDisc("OuterTopRimSharp", outerGroup, new Vector3(0f, 0.270f, 0f), 2.62f, sharpRingMat);
-            CreateDisc("OuterTopRimGlow",  outerGroup, new Vector3(0f, 0.266f, 0f), 2.80f, glowRingMat);
-
-            var innerGroup = new GameObject("PdxInnerRingsGroup").transform;
-            innerGroup.SetParent(_pedestalRoot, false);
-            innerGroup.localPosition = new Vector3(0f, -0.04f, 0f);
-            _lowerHoloDisc = innerGroup;
-
-            var midCylGo = new GameObject("PdxMidRingCyl");
-            midCylGo.transform.SetParent(innerGroup, false);
-            midCylGo.AddComponent<MeshFilter>().sharedMesh = BuildCylinderMesh(0.66f, 0.66f, 0.11f, 48);
-            midCylGo.AddComponent<MeshRenderer>().sharedMaterial = CreateStageUnlitMaterial(pedBandTex, new Color(0.28f, 0.84f, 1f, 0.62f), true, true);
-            CreateDisc("MidTopRim", innerGroup, new Vector3(0f, 0.110f, 0f), 1.34f, sharpRingMat);
-            CreateDisc("MidBotRim", innerGroup, new Vector3(0f, 0.002f, 0f), 1.34f, glowRingMat);
-
-            var coreCylGo = new GameObject("PdxCoreRingCyl");
-            coreCylGo.transform.SetParent(innerGroup, false);
-            coreCylGo.AddComponent<MeshFilter>().sharedMesh = BuildCylinderMesh(0.42f, 0.42f, 0.09f, 40);
-            coreCylGo.AddComponent<MeshRenderer>().sharedMaterial = CreateStageUnlitMaterial(pedBandTex, new Color(0.46f, 0.94f, 1f, 0.74f), true, true);
-            CreateDisc("CoreTopRim", innerGroup, new Vector3(0f, 0.090f, 0f), 0.86f, sharpRingMat);
-            CreateDisc("CoreGlow",   innerGroup, new Vector3(0f, 0.045f, 0f), 0.96f, glowRingMat);
-
-            _pedestalShaftMat = CreateStageUnlitMaterial(pedShaftsTex, new Color(0.14f, 0.60f, 1f, 0.76f), true, true);
-            if (_pedestalShaftMat.HasProperty("_BaseMap")) _pedestalShaftMat.SetTextureScale("_BaseMap", new Vector2(2.5f, 1.0f));
-            var beamGo = new GameObject("PedestalGlowCylinder");
-            beamGo.transform.SetParent(_pedestalRoot, false);
-            beamGo.transform.localPosition = new Vector3(0f, 0.03f, 0f);
-            beamGo.AddComponent<MeshFilter>().sharedMesh = BuildCylinderMesh(1.24f, 1.40f, 0.62f, 56);
-            beamGo.AddComponent<MeshRenderer>().sharedMaterial = _pedestalShaftMat;
-
-            _floatingParticlesRoot = new GameObject("PdxFloatingParticles").transform;
-            _floatingParticlesRoot.SetParent(_pedestalRoot, false);
-            _floatingParticlesRoot.localPosition = new Vector3(0f, 0.02f, 0f);
-            var cubeMat = CreateStageUnlitMaterial(null, new Color(0.32f, 0.92f, 1f, 0.96f), true, true);
-            for (int i = 0; i < 10; i++)
-            {
-                float ang = i * Mathf.PI * 2f / 10f;
-                float rad = (i % 2 == 0) ? 1.28f : 0.78f;
-                float h = -0.10f + (i % 4) * 0.10f;
-                var pCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                pCube.name = $"PdxHoloPixel_{i}";
-                SafeDestroy(pCube.GetComponent<Collider>());
-                pCube.transform.SetParent(_floatingParticlesRoot, false);
-                pCube.transform.localPosition = new Vector3(Mathf.Cos(ang) * rad, h, Mathf.Sin(ang) * rad);
-                pCube.transform.localScale = new Vector3(0.044f, 0.048f, 0.010f);
-                pCube.transform.LookAt(_pedestalRoot.position + new Vector3(0f, h, -6f));
-                pCube.GetComponent<MeshRenderer>().sharedMaterial = cubeMat;
-            }
-
             _turntableRoot = new GameObject("PokemonTurntable").transform;
             _turntableRoot.SetParent(_pedestalRoot, false);
-            _turntableRoot.localPosition = Vector3.zero;
+            _turntableRoot.localPosition = new Vector3(0f, -0.08f, 0f);
+            _turntableRoot.gameObject.layer = 30;
             ApplyTurntableRotation();
 
-            // 4. Dedicated PokéDex 3D Camera
+            // 3. Dedicated PokéDex 3D Transparent Studio Camera (Layer 30 only, zero sky-blue / white quad artifacts!)
             var camGo = new GameObject("Pokedex3DStageCamera");
             camGo.transform.SetParent(_stageRoot, false);
             camGo.transform.localPosition = _camOffset;
             camGo.transform.LookAt(_stageRoot.position + _lookOffset);
             _stageCamera = camGo.AddComponent<Camera>();
             _stageCamera.clearFlags = CameraClearFlags.SolidColor;
-            _stageCamera.backgroundColor = new Color(0.015f, 0.035f, 0.11f, 1f);
+            _stageCamera.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            _stageCamera.cullingMask = 1 << 30;
             _stageCamera.fieldOfView = DefaultFov;
             _stageCamera.nearClipPlane = 0.2f;
             _stageCamera.farClipPlane = 45f;

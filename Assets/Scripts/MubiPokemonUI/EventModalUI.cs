@@ -26,8 +26,21 @@ namespace MubiPokemonUI
         private Text _feedbackBanner;
         private readonly List<Image> _tabBgs = new List<Image>();
         private readonly List<Text> _tabLabels = new List<Text>();
+        private Sprite _actTabSel;
+        private Sprite _actTabNorm;
+        private Sprite _actRowBg;
         private int _currentTab = 0;
         private static float _sessionStartTime = -1f;
+
+        private static Sprite LoadUiSprite(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            var sp = Resources.Load<Sprite>(path);
+            if (sp != null) return sp;
+            var tex = Resources.Load<Texture2D>(path);
+            if (tex == null) return null;
+            return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+        }
 
         private static readonly string[] TabNames =
         {
@@ -51,6 +64,12 @@ namespace MubiPokemonUI
         {
             if (_overlayRoot != null) return;
 
+            _actTabSel = LoadUiSprite("GameData/Activities/UI/act_tab_selected");
+            _actTabNorm = LoadUiSprite("GameData/Activities/UI/act_tab_normal");
+            _actRowBg = LoadUiSprite("GameData/Activities/UI/act_row_bg");
+            var actWinTex = Resources.Load<Texture2D>("GameData/Activities/UI/act_window_bg");
+            var actCloseSp = LoadUiSprite("GameData/Activities/UI/act_btn_close");
+
             Image bg = MubiTheme.CreateBox(canvasRoot, "MubiEventModalOverlay", MubiTheme.BgOverlay);
             bg.sprite = null;
             _overlayRoot = bg.gameObject;
@@ -61,17 +80,28 @@ namespace MubiPokemonUI
             RectTransform shellRt = shell.GetComponent<RectTransform>();
             shellRt.anchorMin = new Vector2(0.5f, 0.5f);
             shellRt.anchorMax = new Vector2(0.5f, 0.5f);
-            shellRt.sizeDelta = new Vector2(1060f, 600f);
+            shellRt.sizeDelta = new Vector2(1080f, 616f);
 
-            Image mainFrame = MubiTheme.CreateBox(shell.transform, "MainFrame", MubiTheme.PanelBg, MubiTheme.Gold, 1.5f);
+            Image mainFrame = MubiTheme.CreateBox(shell.transform, "MainFrame", new Color(0.05f, 0.11f, 0.22f, 0.98f), MubiTheme.Gold, 2f);
             RectTransform mainRt = mainFrame.rectTransform;
             mainRt.anchorMin = new Vector2(0f, 0f);
             mainRt.anchorMax = new Vector2(0f, 1f);
             mainRt.pivot = new Vector2(0f, 0.5f);
-            mainRt.sizeDelta = new Vector2(850f, 0f);
+            mainRt.sizeDelta = new Vector2(864f, 0f);
             mainRt.anchoredPosition = Vector2.zero;
 
-            Image headerBar = MubiTheme.CreateBox(mainFrame.transform, "HeaderBar", MubiTheme.CardBg);
+            if (actWinTex != null)
+            {
+                var bgArt = new GameObject("WinArtBG", typeof(RectTransform), typeof(RawImage));
+                bgArt.transform.SetParent(mainFrame.transform, false);
+                var rArt = bgArt.GetComponent<RawImage>();
+                rArt.texture = actWinTex;
+                rArt.color = new Color(0.28f, 0.42f, 0.65f, 0.22f);
+                rArt.raycastTarget = false;
+                Stretch(rArt.rectTransform, 4f);
+            }
+
+            Image headerBar = MubiTheme.CreateBox(mainFrame.transform, "HeaderBar", new Color(0.07f, 0.18f, 0.36f, 0.98f), new Color(0.32f, 0.78f, 1f, 0.45f), 1f);
             RectTransform hdrRt = headerBar.rectTransform;
             hdrRt.anchorMin = new Vector2(0f, 1f);
             hdrRt.anchorMax = new Vector2(1f, 1f);
@@ -79,11 +109,11 @@ namespace MubiPokemonUI
             hdrRt.sizeDelta = new Vector2(-16f, 52f);
             hdrRt.anchoredPosition = new Vector2(0f, -8f);
 
-            _headerTitle = MubiTheme.CreateLabel(headerBar.transform, "HeaderTitle", "SỰ KIỆN & NẠP MUBI POKÉMON", 19, MubiTheme.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _headerTitle = MubiTheme.CreateLabel(headerBar.transform, "HeaderTitle", "SỰ KIỆN & NẠP MUBI POKÉMON", 18, MubiTheme.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
             _headerTitle.rectTransform.anchorMin = Vector2.zero;
             _headerTitle.rectTransform.anchorMax = Vector2.one;
             _headerTitle.rectTransform.offsetMin = new Vector2(16f, 0f);
-            _headerTitle.rectTransform.offsetMax = new Vector2(-160f, 0f);
+            _headerTitle.rectTransform.offsetMax = new Vector2(-166f, 0f);
 
             Button syncBtn = MubiTheme.CreateButton(headerBar.transform, "SyncBtn", "ĐỒNG BỘ", new Color(0.14f, 0.52f, 0.88f), Color.white, 13, () =>
             {
@@ -101,10 +131,15 @@ namespace MubiPokemonUI
             syncRt.anchorMin = new Vector2(1f, 0.5f); syncRt.anchorMax = new Vector2(1f, 0.5f); syncRt.pivot = new Vector2(1f, 0.5f);
             syncRt.sizeDelta = new Vector2(96f, 38f); syncRt.anchoredPosition = new Vector2(-58f, 0f);
 
-            Button closeBtn = MubiTheme.CreateButton(headerBar.transform, "CloseBtn", "✕", MubiTheme.Crimson, Color.white, 20, Hide);
+            Button closeBtn = MubiTheme.CreateButton(headerBar.transform, "CloseBtn", actCloseSp != null ? "" : "✕", MubiTheme.Crimson, Color.white, 20, Hide);
             RectTransform closeRt = closeBtn.GetComponent<RectTransform>();
             closeRt.anchorMin = new Vector2(1f, 0.5f); closeRt.anchorMax = new Vector2(1f, 0.5f); closeRt.pivot = new Vector2(1f, 0.5f);
             closeRt.sizeDelta = new Vector2(44f, 38f); closeRt.anchoredPosition = new Vector2(-8f, 0f);
+            if (actCloseSp != null)
+            {
+                var ci = closeBtn.GetComponent<Image>();
+                ci.sprite = actCloseSp; ci.type = Image.Type.Simple; ci.preserveAspect = true; ci.color = Color.white;
+            }
 
             Image fbBar = MubiTheme.CreateBox(mainFrame.transform, "FeedbackBar", new Color(0.05f, 0.16f, 0.30f, 0.96f));
             RectTransform fbRt = fbBar.rectTransform;
@@ -117,7 +152,7 @@ namespace MubiPokemonUI
             body.transform.SetParent(mainFrame.transform, false);
             RectTransform bodyRt = body.GetComponent<RectTransform>();
             bodyRt.anchorMin = Vector2.zero; bodyRt.anchorMax = Vector2.one;
-            bodyRt.offsetMin = new Vector2(14f, 14f); bodyRt.offsetMax = new Vector2(-14f, -104f);
+            bodyRt.offsetMin = new Vector2(14f, 12f); bodyRt.offsetMax = new Vector2(-14f, -102f);
             _contentHost = body.transform;
 
             // Right-side vertical Dragon Hera tab rail
@@ -125,7 +160,7 @@ namespace MubiPokemonUI
             tabRail.transform.SetParent(shell.transform, false);
             RectTransform railRt = tabRail.GetComponent<RectTransform>();
             railRt.anchorMin = new Vector2(1f, 0f); railRt.anchorMax = new Vector2(1f, 1f); railRt.pivot = new Vector2(1f, 0.5f);
-            railRt.sizeDelta = new Vector2(202f, 0f); railRt.anchoredPosition = Vector2.zero;
+            railRt.sizeDelta = new Vector2(208f, 0f); railRt.anchoredPosition = Vector2.zero;
 
             VerticalLayoutGroup vlg = tabRail.GetComponent<VerticalLayoutGroup>();
             vlg.spacing = 8f; vlg.padding = new RectOffset(6, 0, 10, 10);
@@ -201,8 +236,18 @@ namespace MubiPokemonUI
             for (int i = 0; i < _tabBgs.Count; i++)
             {
                 bool active = (i == _currentTab);
-                _tabBgs[i].color = active ? MubiTheme.Gold : MubiTheme.CardBg;
-                _tabLabels[i].color = active ? new Color(0.08f, 0.08f, 0.12f, 1f) : MubiTheme.TextMain;
+                if (_actTabSel != null && _actTabNorm != null)
+                {
+                    _tabBgs[i].sprite = active ? _actTabSel : _actTabNorm;
+                    _tabBgs[i].type = Image.Type.Simple;
+                    _tabBgs[i].color = active ? new Color(1f, 0.94f, 0.72f, 1f) : new Color(0.82f, 0.90f, 1f, 0.94f);
+                    _tabLabels[i].color = active ? new Color(0.10f, 0.06f, 0.02f, 1f) : Color.white;
+                }
+                else
+                {
+                    _tabBgs[i].color = active ? MubiTheme.Gold : MubiTheme.CardBg;
+                    _tabLabels[i].color = active ? new Color(0.08f, 0.08f, 0.12f, 1f) : MubiTheme.TextMain;
+                }
             }
 
             for (int c = _contentHost.childCount - 1; c >= 0; c--)
@@ -568,7 +613,7 @@ namespace MubiPokemonUI
             scrollGo.GetComponent<Image>().color = new Color(0, 0, 0, 0.01f);
             Stretch(scrollGo.GetComponent<RectTransform>(), 0f);
             var sr = scrollGo.GetComponent<ScrollRect>();
-            sr.horizontal = false; sr.vertical = true; sr.scrollSensitivity = 36f;
+            sr.horizontal = false; sr.vertical = true; sr.scrollSensitivity = 38f;
 
             GameObject vp = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(Mask));
             vp.transform.SetParent(scrollGo.transform, false);
@@ -584,8 +629,9 @@ namespace MubiPokemonUI
             crt.offsetMin = Vector2.zero; crt.offsetMax = Vector2.zero;
 
             var vlg = content.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = spacing; vlg.padding = new RectOffset(2, 2, 2, 14);
-            vlg.childControlWidth = true; vlg.childControlHeight = false; vlg.childForceExpandWidth = true;
+            vlg.spacing = spacing; vlg.padding = new RectOffset(2, 2, 2, 12);
+            vlg.childControlWidth = true; vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true; vlg.childForceExpandHeight = false;
             content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             sr.content = crt;
             return content.transform;
@@ -593,24 +639,27 @@ namespace MubiPokemonUI
 
         private void AddClaimRow(Transform parent, string title, string desc, string btnText, Color btnBg, Color accent, UnityEngine.Events.UnityAction onClick)
         {
-            Image card = MubiTheme.CreateBox(parent, "ClaimCard", MubiTheme.CardBg);
-            card.gameObject.AddComponent<LayoutElement>().preferredHeight = 76f;
+            Image card = MubiTheme.CreateBox(parent, "ClaimCard", new Color(0.09f, 0.17f, 0.30f, 0.96f), new Color(accent.r, accent.g, accent.b, 0.45f), 1.2f);
+            if (_actRowBg != null) { card.sprite = _actRowBg; card.type = Image.Type.Simple; card.color = new Color(0.18f, 0.30f, 0.50f, 0.94f); }
+            var le = card.gameObject.AddComponent<LayoutElement>();
+            le.preferredHeight = 72f;
+            le.minHeight = 72f;
 
             Image bar = MubiTheme.CreateBox(card.transform, "Accent", accent);
             bar.rectTransform.anchorMin = Vector2.zero; bar.rectTransform.anchorMax = new Vector2(0.012f, 1f);
             bar.rectTransform.offsetMin = Vector2.zero; bar.rectTransform.offsetMax = Vector2.zero;
 
-            Text t1 = MubiTheme.CreateLabel(card.transform, "T1", title, 13, accent, TextAnchor.UpperLeft, FontStyle.Bold);
-            t1.rectTransform.anchorMin = new Vector2(0.025f, 0.52f); t1.rectTransform.anchorMax = new Vector2(0.73f, 0.94f);
+            Text t1 = MubiTheme.CreateLabel(card.transform, "T1", title, 13, accent, TextAnchor.MiddleLeft, FontStyle.Bold);
+            t1.rectTransform.anchorMin = new Vector2(0.025f, 0.50f); t1.rectTransform.anchorMax = new Vector2(0.73f, 0.95f);
             t1.rectTransform.offsetMin = Vector2.zero; t1.rectTransform.offsetMax = Vector2.zero;
 
-            Text t2 = MubiTheme.CreateLabel(card.transform, "T2", desc, 12, Color.white, TextAnchor.LowerLeft, FontStyle.Normal);
-            t2.rectTransform.anchorMin = new Vector2(0.025f, 0.08f); t2.rectTransform.anchorMax = new Vector2(0.73f, 0.54f);
+            Text t2 = MubiTheme.CreateLabel(card.transform, "T2", desc, 11, Color.white, TextAnchor.MiddleLeft, FontStyle.Normal);
+            t2.rectTransform.anchorMin = new Vector2(0.025f, 0.05f); t2.rectTransform.anchorMax = new Vector2(0.73f, 0.52f);
             t2.rectTransform.offsetMin = Vector2.zero; t2.rectTransform.offsetMax = Vector2.zero;
 
             Button btn = MubiTheme.CreateButton(card.transform, "Btn", btnText, btnBg, Color.white, 12, onClick);
             RectTransform brt = btn.GetComponent<RectTransform>();
-            brt.anchorMin = new Vector2(0.75f, 0.16f); brt.anchorMax = new Vector2(0.985f, 0.84f);
+            brt.anchorMin = new Vector2(0.75f, 0.14f); brt.anchorMax = new Vector2(0.985f, 0.86f);
             brt.offsetMin = Vector2.zero; brt.offsetMax = Vector2.zero;
         }
 
@@ -636,26 +685,29 @@ namespace MubiPokemonUI
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
             rt.offsetMin = new Vector2(0f, bottomReserve); rt.offsetMax = Vector2.zero;
             VerticalLayoutGroup vlg = go.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = spacing; vlg.childControlWidth = true; vlg.childControlHeight = false; vlg.childForceExpandWidth = true;
+            vlg.spacing = spacing; vlg.childControlWidth = true; vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true; vlg.childForceExpandHeight = false;
             return vlg;
         }
 
-        private void AddInfoCard(Transform parent, string title, string desc, Color accent, float height = 84f)
+        private void AddInfoCard(Transform parent, string title, string desc, Color accent, float height = 78f)
         {
-            Image card = MubiTheme.CreateBox(parent, "InfoCard", MubiTheme.CardBg);
-            card.gameObject.AddComponent<LayoutElement>().preferredHeight = height;
+            Image card = MubiTheme.CreateBox(parent, "InfoCard", new Color(0.08f, 0.17f, 0.30f, 0.96f), new Color(accent.r, accent.g, accent.b, 0.45f), 1.2f);
+            var le = card.gameObject.AddComponent<LayoutElement>();
+            le.preferredHeight = height;
+            le.minHeight = height;
 
             Image bar = MubiTheme.CreateBox(card.transform, "Accent", accent);
             bar.rectTransform.anchorMin = Vector2.zero; bar.rectTransform.anchorMax = new Vector2(0.012f, 1f);
             bar.rectTransform.offsetMin = Vector2.zero; bar.rectTransform.offsetMax = Vector2.zero;
 
-            Text t1 = MubiTheme.CreateLabel(card.transform, "Title", title, 14, accent, TextAnchor.UpperLeft, FontStyle.Bold);
+            Text t1 = MubiTheme.CreateLabel(card.transform, "Title", title, 13, accent, TextAnchor.MiddleLeft, FontStyle.Bold);
             t1.rectTransform.anchorMin = new Vector2(0f, 0.50f); t1.rectTransform.anchorMax = Vector2.one;
-            t1.rectTransform.offsetMin = new Vector2(18f, 0f); t1.rectTransform.offsetMax = new Vector2(-12f, -6f);
+            t1.rectTransform.offsetMin = new Vector2(18f, 0f); t1.rectTransform.offsetMax = new Vector2(-12f, -4f);
 
-            Text t2 = MubiTheme.CreateLabel(card.transform, "Desc", desc, 12, MubiTheme.TextMain, TextAnchor.LowerLeft, FontStyle.Normal);
-            t2.rectTransform.anchorMin = Vector2.zero; t2.rectTransform.anchorMax = new Vector2(1f, 0.56f);
-            t2.rectTransform.offsetMin = new Vector2(18f, 6f); t2.rectTransform.offsetMax = new Vector2(-12f, 0f);
+            Text t2 = MubiTheme.CreateLabel(card.transform, "Desc", desc, 11, MubiTheme.TextMain, TextAnchor.MiddleLeft, FontStyle.Normal);
+            t2.rectTransform.anchorMin = Vector2.zero; t2.rectTransform.anchorMax = new Vector2(1f, 0.54f);
+            t2.rectTransform.offsetMin = new Vector2(18f, 4f); t2.rectTransform.offsetMax = new Vector2(-12f, 0f);
         }
 
         private void AddFooterButtons(params (string label, Color bg, Color fg, UnityEngine.Events.UnityAction act)[] buttons)

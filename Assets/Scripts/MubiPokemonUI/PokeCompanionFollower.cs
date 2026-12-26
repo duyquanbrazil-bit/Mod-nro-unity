@@ -1,14 +1,181 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using PokeMaster.UI;
 
 namespace MubiPokemonUI
 {
     /// <summary>
-    /// Renders and updates the player's active Pokémon Companion ("Dắt Pet Đi Theo Phụ")
-    /// smoothly following Char.myCharz() on every NRO game map, with glowing form aura,
+    /// Dedicated lightweight offscreen 3D studio rig (Layer 31, transparent ARGB32 RenderTexture 256x256)
+    /// that renders the player's active Companion Pokémon as a TRUE animated 3D model walking/floating
+    /// beside Char.myCharz() on every NRO map — zero square card background, smooth facing & attack lunge,
+    /// and automatically pauses rendering whenever a modal is open to maintain 60 FPS on Android.
+    /// </summary>
+    public class PokeCompanion3DRig : MonoBehaviour
+    {
+        public static PokeCompanion3DRig Instance { get; private set; }
+
+        private const int LAYER = 31;
+        private Transform _rigRoot;
+        private Transform _turntable;
+        private Camera _cam;
+        private RenderTexture _rt;
+
+        private string _loadedModelKey = "";
+        private GameObject _activeModelGo;
+        private float _targetYaw = -48f;
+        private float _currentYaw = -48f;
+        private float _lungeOffset;
+        private float _lastUsedTime;
+
+        public RenderTexture Texture => _rt;
+
+        public static PokeCompanion3DRig Ensure()
+        {
+            if (Instance != null) return Instance;
+            var go = new GameObject("PokeCompanion3DRig_Host");
+            DontDestroyOnLoad(go);
+            Instance = go.AddComponent<PokeCompanion3DRig>();
+            return Instance;
+        }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+            BuildRig();
+        }
+
+        private void BuildRig()
+        {
+            var rootGo = new GameObject("PokeCompanion3D_World");
+            DontDestroyOnLoad(rootGo);
+            _rigRoot = rootGo.transform;
+            _rigRoot.position = new Vector3(1650f, -4500f, 0f);
+
+            var keyGo = new GameObject("CompKeyLight");
+            keyGo.transform.SetParent(_rigRoot, false);
+            keyGo.transform.localRotation = Quaternion.Euler(28f, -30f, 0f);
+            var keyL = keyGo.AddComponent<Light>();
+            keyL.type = LightType.Directional;
+            keyL.color = new Color(1f, 0.99f, 0.98f);
+            keyL.intensity = 1.35f;
+            keyL.cullingMask = 1 << LAYER;
+            keyL.shadows = LightShadows.None;
+
+            var rimGo = new GameObject("CompRimLight");
+            rimGo.transform.SetParent(_rigRoot, false);
+            rimGo.transform.localRotation = Quaternion.Euler(12f, 145f, 0f);
+            var rimL = rimGo.AddComponent<Light>();
+            rimL.type = LightType.Directional;
+            rimL.color = new Color(0.75f, 0.90f, 1f);
+            rimL.intensity = 0.72f;
+            rimL.cullingMask = 1 << LAYER;
+            rimL.shadows = LightShadows.None;
+
+            _turntable = new GameObject("CompTurntable").transform;
+            _turntable.SetParent(_rigRoot, false);
+            _turntable.localPosition = new Vector3(0f, -0.05f, 0f);
+            _turntable.gameObject.layer = LAYER;
+
+            var camGo = new GameObject("Comp3DCam");
+            camGo.transform.SetParent(_rigRoot, false);
+            camGo.transform.localPosition = new Vector3(0f, 1.32f, -4.65f);
+            camGo.transform.LookAt(_rigRoot.position + new Vector3(0f, 0.82f, 0f));
+            _cam = camGo.AddComponent<Camera>();
+            _cam.clearFlags = CameraClearFlags.SolidColor;
+            _cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            _cam.cullingMask = 1 << LAYER;
+            _cam.fieldOfView = 32f;
+            _cam.nearClipPlane = 0.2f;
+            _cam.farClipPlane = 30f;
+            _cam.allowMSAA = false;
+            _cam.enabled = false;
+        }
+
+        private void EnsureRT()
+        {
+            if (_rt != null && _rt.IsCreated()) return;
+            _rt = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32)
+            {
+                name = "PokeCompanion3D_RT",
+                filterMode = FilterMode.Bilinear,
+                antiAliasing = 1,
+            };
+            _rt.Create();
+            if (_cam != null) _cam.targetTexture = _rt;
+        }
+
+        public RenderTexture SyncAndGetTexture(DragonHeraPetUI.PetDef pet, int form, int facingDir, float attackLunge)
+        {
+            _lastUsedTime = Time.unscaledTime;
+            EnsureRT();
+
+            string modelKey = DragonHeraPetUI.GetModelKeyForForm(pet, form);
+            if (!string.Equals(_loadedModelKey, modelKey, StringComparison.OrdinalIgnoreCase) || _activeModelGo == null)
+            {
+                if (_activeModelGo != null) Destroy(_activeModelGo);
+                _activeModelGo = null;
+                _loadedModelKey = modelKey;
+
+                var stage = Pokedex3DStageController.Instance ?? FindObjectOfType<Pokedex3DStageController>();
+                if (stage == null)
+                {
+                    var sgo = new GameObject("Pokedex3DStage_AutoHost");
+                    DontDestroyOnLoad(sgo);
+                    stage = sgo.AddComponent<Pokedex3DStageController>();
+                    stage.Initialize();
+                }
+                string rarity = form >= 3 ? "Dynamax" : (form == 2 ? "Synergy" : (form == 1 ? "OverLoad" : ""));
+                string[] elems = string.IsNullOrEmpty(pet.elem2) ? new[] { pet.elem1 } : new[] { pet.elem1, pet.elem2 };
+                _activeModelGo = stage.LoadPokemonIntoExternalParent(modelKey, _turntable, LAYER, rarity, elems, 0.96f);
+            }
+
+            // Face right (facingDir == 1) -> angled slightly toward camera on right; facing left -> mirrored yaw
+            _targetYaw = facingDir >= 0 ? -52f : 52f;
+            _lungeOffset = attackLunge;
+
+            if (_cam != null && !_cam.enabled)
+            {
+                _cam.targetTexture = _rt;
+                _cam.enabled = true;
+            }
+            return _rt;
+        }
+
+        private void Update()
+        {
+            if (_cam == null) return;
+            // Auto-pause camera when companion isn't being painted (e.g., modal open / login screen) to save GPU
+            bool active = (Time.unscaledTime - _lastUsedTime) < 0.35f && _activeModelGo != null;
+            if (!active)
+            {
+                if (_cam.enabled) _cam.enabled = false;
+                return;
+            }
+
+            float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0.004f, 0.05f);
+            _currentYaw = Mathf.Lerp(_currentYaw, _targetYaw, 1f - Mathf.Exp(-10f * dt));
+            if (_turntable != null)
+            {
+                float gentleTurn = Mathf.Sin(Time.unscaledTime * 1.8f) * 6f;
+                _turntable.localRotation = Quaternion.Euler(0f, _currentYaw + gentleTurn, 0f);
+                _turntable.localPosition = new Vector3(_lungeOffset * 0.25f, -0.05f + Mathf.Sin(Time.unscaledTime * 3.8f) * 0.04f, 0f);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_rt != null) { _rt.Release(); Destroy(_rt); _rt = null; }
+            if (_rigRoot != null) Destroy(_rigRoot.gameObject);
+        }
+    }
+
+    /// <summary>
+    /// Renders and updates the player's active Pokémon Companion ("Dắt Pet 3D Đi Theo Phụ")
+    /// as a TRUE animated 3D model following Char.myCharz() on every NRO map, with glowing ground aura,
     /// floating name/star tag, and periodic elemental assist bolts aimed at Char.myCharz().mobFocus.
-    /// Zero allocation during OnGUI/paint; textures are cleaned and cached once per slug.
     /// </summary>
     public static class PokeCompanionFollower
     {
@@ -18,12 +185,9 @@ namespace MubiPokemonUI
         private static bool _posInitialized;
         private static int _lastMapId = -999;
 
-        // Cached cleaned NRO Image wrappers per slug
-        private static readonly Dictionary<string, global::Image> _spriteCache = new Dictionary<string, global::Image>();
         private static readonly Dictionary<string, global::Image> _auraCache = new Dictionary<string, global::Image>();
         private static readonly Dictionary<string, global::Image> _boltCache = new Dictionary<string, global::Image>();
 
-        // Periodic assist projectile state
         private static float _nextAssistAt;
         private static float _boltStartTime;
         private static float _boltDuration = 0.42f;
@@ -63,7 +227,6 @@ namespace MubiPokemonUI
                     {
                         Char b = (Char)GameScr.vCharInMap.elementAt(i);
                         if (b == null || b.me || b.isPet || b.isMiniPet) continue;
-                        // NRO Bosses have negative charID or cTypePk == 5 and statusMe == 14 (dead)
                         if ((b.charID < 0 || b.cTypePk == 5) && (b.cHP <= 0 || b.statusMe == 14))
                         {
                             int key = (TileMap.mapID << 16) ^ (b.charID & 0xFFFF);
@@ -90,11 +253,30 @@ namespace MubiPokemonUI
             PokePetProgressStore.ShardsDynamax += prog.bossDropDynamax;
             PokePetProgressStore.ExpStones += prog.bossDropExp;
             MubiMusicManager.Instance?.PlaySFX("sfx_evolve");
-            HudPokeButtons.ShowQuickToast($"Hạ {bossName}! Nhận Đệ Tử Pokémon: {pet.name} + {prog.bossDropBaChu} BC / {prog.bossDropCongHuong} CH / {prog.bossDropDynamax} Dynamax!");
+            HudPokeButtons.ShowQuickToast($"Hạ {bossName}! Nhận Đệ Tử Pokémon 3D: {pet.name} + {prog.bossDropBaChu} BC / {prog.bossDropCongHuong} CH / {prog.bossDropDynamax} Dynamax!");
+        }
+
+        private static void Draw3DCompanionAt(mGraphics g, DragonHeraPetUI.PetDef pet, int form, int worldX, int worldY, int sz, int dir, float lunge)
+        {
+            var rig = PokeCompanion3DRig.Ensure();
+            if (rig == null) return;
+            var rt = rig.SyncAndGetTexture(pet, form, dir, lunge);
+            if (rt == null) return;
+
+            if (Event.current != null && Event.current.type == EventType.Repaint)
+            {
+                int z = Mathf.Max(1, mGraphics.zoomLevel);
+                float sx = (worldX - sz * 0.5f + g.getTranslateX()) * z;
+                float sy = (worldY - sz + g.getTranslateY() - mGraphics.addYWhenOpenKeyBoard) * z;
+                Color prev = GUI.color;
+                GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(sx, sy, sz * z, sz * z), rt, ScaleMode.ScaleToFit, true);
+                GUI.color = prev;
+            }
         }
 
         /// <summary>
-        /// Replaces any NRO Server Disciple's (isPet / myPetz) map sprite with a vivid Pokémon model + aura.
+        /// Replaces the player's Server Disciple (Char.myPetz / isPet) on the map with their TRUE live 3D Pokémon!
         /// </summary>
         public static bool TryPaintServerDiscipleAsPokemon(mGraphics g, Char c)
         {
@@ -112,33 +294,26 @@ namespace MubiPokemonUI
                 int form = isMyDisciple ? PokePetProgressStore.GetForm(pet.slug) : 1;
                 int lv = isMyDisciple ? PokePetProgressStore.GetLevel(pet.slug) : 20;
 
-                float bobY = Mathf.Sin(Time.unscaledTime * 4.2f + c.charID) * 3.5f;
+                float bobY = Mathf.Sin(Time.unscaledTime * 3.8f + c.charID) * 3.0f;
                 int drawX = c.cx;
                 int drawY = Mathf.RoundToInt(c.cy + bobY);
 
-                Color auraCol = form >= 3 ? new Color(1f, 0.25f, 0.38f, 0.90f)
-                              : (form == 2 ? new Color(0.86f, 0.28f, 1f, 0.85f)
-                              : (form == 1 ? new Color(1f, 0.72f, 0.14f, 0.82f)
-                              : new Color(pet.tierColor.r, pet.tierColor.g, pet.tierColor.b, 0.72f)));
-
+                Color auraCol = GetFormAuraColor(form, pet.tierColor);
                 global::Image auraImg = GetAuraImage(form, auraCol);
                 if (auraImg != null)
                 {
-                    int aw = form >= 2 ? 48 : 38;
+                    int aw = form >= 2 ? 52 : 42;
                     int ah = form >= 2 ? 18 : 14;
                     g.drawImageScale(auraImg, drawX - aw / 2, c.cy - ah / 2 + 2, aw, ah, 0);
                 }
 
-                global::Image spriteImg = GetPetSprite(pet);
-                if (spriteImg == null) return false;
-
-                int sz = form >= 3 ? 54 : (form == 2 ? 50 : (form == 1 ? 46 : 42));
-                int flip = (c.cdir == 1) ? 0 : 2;
-                g.drawImageScale(spriteImg, drawX - sz / 2, drawY - sz, sz, sz, flip);
+                int sz = form >= 3 ? 74 : (form == 2 ? 68 : (form == 1 ? 62 : 58));
+                float lunge = (_boltActive && (Time.unscaledTime - _boltStartTime) < 0.25f) ? (c.cdir * 1f) : 0f;
+                Draw3DCompanionAt(g, pet, form, drawX, drawY + 6, sz, c.cdir, lunge);
 
                 string tag = form >= 3 ? "[CĐ] " : (form == 2 ? "[CH] " : (form == 1 ? "[BC] " : ""));
                 string label = $"{tag}{pet.name} Lv.{lv}";
-                mFont.tahoma_7b_yellow.drawString(g, label, drawX, drawY - sz - 10, mFont.CENTER);
+                mFont.tahoma_7b_yellow.drawString(g, label, drawX, drawY - sz - 2, mFont.CENTER);
 
                 if (isMyDisciple)
                     UpdateAndPaintAssistBolt(g, Char.myCharz(), pet, drawX, drawY - sz / 2, Time.unscaledTime);
@@ -157,7 +332,6 @@ namespace MubiPokemonUI
             CheckBossDefeatRandomPokemonDrop(Time.unscaledTime);
             if (!PokePetProgressStore.IsCompanionFollowing) return;
             if (Main.PauseNroGui) return;
-            // Avoid double-drawing if the player's server disciple is already rendered as their Pokémon this frame
             if (Mathf.Abs(Time.frameCount - _lastServerDisciplePaintFrame) <= 1) return;
 
             try
@@ -171,8 +345,8 @@ namespace MubiPokemonUI
                 int lv = PokePetProgressStore.GetLevel(pet.slug);
                 int stars = PokePetProgressStore.GetStars(pet.slug);
 
-                float targetX = me.cx - me.cdir * 38f;
-                float targetY = me.cy - 4f;
+                float targetX = me.cx - me.cdir * 42f;
+                float targetY = me.cy - 2f;
 
                 int curMap = TileMap.mapID;
                 float distSq = (_petX - targetX) * (_petX - targetX) + (_petY - targetY) * (_petY - targetY);
@@ -197,43 +371,43 @@ namespace MubiPokemonUI
                 }
 
                 float t = Time.unscaledTime;
-                float bobY = Mathf.Sin(t * 4.2f) * 4.5f;
+                float bobY = Mathf.Sin(t * 3.8f) * 3.5f;
                 int drawX = Mathf.RoundToInt(_petX);
                 int drawY = Mathf.RoundToInt(_petY + bobY);
 
-                // 1. Form / Element glowing ground aura ring
-                Color auraCol = form >= 3 ? new Color(1f, 0.25f, 0.38f, 0.90f)
-                              : (form == 2 ? new Color(0.86f, 0.28f, 1f, 0.85f)
-                              : (form == 1 ? new Color(1f, 0.72f, 0.14f, 0.82f)
-                              : new Color(pet.tierColor.r, pet.tierColor.g, pet.tierColor.b, 0.70f)));
-
+                // 1. Soft glowing ground aura beneath 3D Pokémon feet
+                Color auraCol = GetFormAuraColor(form, pet.tierColor);
                 global::Image auraImg = GetAuraImage(form, auraCol);
                 if (auraImg != null)
                 {
-                    int auraW = form >= 2 ? 48 : 38;
+                    int auraW = form >= 2 ? 52 : 42;
                     int auraH = form >= 2 ? 18 : 14;
                     g.drawImageScale(auraImg, drawX - auraW / 2, Mathf.RoundToInt(_petY) - auraH / 2 + 2, auraW, auraH, 0);
                 }
 
-                // 2. Companion Pokémon sprite (flipped to face movement / player direction)
-                global::Image spriteImg = GetPetSprite(pet);
-                if (spriteImg != null)
-                {
-                    int sz = form >= 3 ? 52 : (form == 2 ? 48 : (form == 1 ? 44 : 40));
-                    int flip = (_petDir == 1) ? 0 : 2;
-                    g.drawImageScale(spriteImg, drawX - sz / 2, drawY - sz, sz, sz, flip);
-                }
+                // 2. TRUE LIVE 3D ANIMATED POKÉMON MODEL (transparent RenderTexture, zero square border!)
+                int sz = form >= 3 ? 74 : (form == 2 ? 68 : (form == 1 ? 62 : 58));
+                float lunge = (_boltActive && (t - _boltStartTime) < 0.25f) ? (_petDir * 1f) : 0f;
+                Draw3DCompanionAt(g, pet, form, drawX, drawY + 6, sz, _petDir, lunge);
 
-                // 3. Compact Name + Form + Stars caption above companion
+                // 3. Clean floating Name + Form + Stars caption
                 string formTag = form >= 3 ? "[CĐ] " : (form == 2 ? "[CH] " : (form == 1 ? "[BC] " : ""));
                 string caption = $"{formTag}{pet.name} Lv.{lv}" + (stars > 0 ? $" {stars}★" : "");
                 mFont font = form >= 2 ? mFont.tahoma_7b_yellow : mFont.tahoma_7b_green2;
-                font.drawString(g, caption, drawX, drawY - (form >= 2 ? 60 : 52), mFont.CENTER);
+                font.drawString(g, caption, drawX, drawY - sz - 2, mFont.CENTER);
 
-                // 4. Assist Attack ("đi theo phụ"): fire elemental bolt when player targets an alive mob
-                UpdateAndPaintAssistBolt(g, me, pet, drawX, drawY - 22, t);
+                // 4. Assist Attack ("đi theo phụ")
+                UpdateAndPaintAssistBolt(g, me, pet, drawX, drawY - sz / 2, t);
             }
             catch { }
+        }
+
+        private static Color GetFormAuraColor(int form, Color tierColor)
+        {
+            if (form >= 3) return new Color(1f, 0.25f, 0.38f, 0.90f);
+            if (form == 2) return new Color(0.86f, 0.28f, 1f, 0.85f);
+            if (form == 1) return new Color(1f, 0.72f, 0.14f, 0.82f);
+            return new Color(tierColor.r, tierColor.g, tierColor.b, 0.72f);
         }
 
         private static void UpdateAndPaintAssistBolt(mGraphics g, Char me, DragonHeraPetUI.PetDef pet, int originX, int originY, float now)
@@ -254,18 +428,14 @@ namespace MubiPokemonUI
                     _boltEndY = me.mobFocus.y - 20;
                     _boltStartTime = now;
                     _boltActive = true;
-                    _nextAssistAt = now + 2.8f;
+                    _nextAssistAt = now + 2.6f;
                 }
             }
 
             if (!_boltActive) return;
 
             float u = (now - _boltStartTime) / _boltDuration;
-            if (u >= 1.25f)
-            {
-                _boltActive = false;
-                return;
-            }
+            if (u >= 1.25f) { _boltActive = false; return; }
 
             global::Image boltImg = GetBoltImage(pet.slug, _boltColor);
             if (boltImg == null) return;
@@ -278,140 +448,74 @@ namespace MubiPokemonUI
             }
             else
             {
-                // Impact burst at mob
-                float bu = (u - 1f) / 0.25f;
-                int sz = Mathf.RoundToInt(Mathf.Lerp(26f, 52f, bu));
-                g.drawImageScale(boltImg, Mathf.RoundToInt(_boltEndX) - sz / 2, Mathf.RoundToInt(_boltEndY) - sz / 2, sz, sz, 0);
-                mFont.tahoma_7b_yellow.drawString(g, _boltSkillName + "!", Mathf.RoundToInt(_boltEndX), Mathf.RoundToInt(_boltEndY) - 28 - Mathf.RoundToInt(bu * 14f), mFont.CENTER);
-            }
-        }
-
-        private static global::Image GetPetSprite(DragonHeraPetUI.PetDef pet)
-        {
-            if (_spriteCache.TryGetValue(pet.slug, out var cached) && cached != null)
-                return cached;
-
-            Texture2D src = DragonHeraPetUI.LoadPetPortrait(pet);
-            if (src == null) return null;
-
-            Texture2D clean = MakeTransparentCleanCopy(src);
-            var img = new global::Image { texture = clean, w = clean.width, h = clean.height };
-            _spriteCache[pet.slug] = img;
-            return img;
-        }
-
-        private static Texture2D MakeTransparentCleanCopy(Texture2D src)
-        {
-            try
-            {
-                int w = src.width, h = src.height;
-                RenderTexture rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
-                RenderTexture prev = RenderTexture.active;
-                Graphics.Blit(src, rt);
-                RenderTexture.active = rt;
-                Texture2D copy = new Texture2D(w, h, TextureFormat.RGBA32, false);
-                copy.ReadPixels(new Rect(0, 0, w, h), 0, 0);
-                RenderTexture.active = prev;
-                RenderTexture.ReleaseTemporary(rt);
-
-                Color32[] px = copy.GetPixels32();
-                Color32 bg = px[0];
-                // Strip uniform solid dark/grey/white border backgrounds if present
-                if (bg.a > 200)
-                {
-                    bool[] vis = new bool[w * h];
-                    Queue<int> q = new Queue<int>();
-                    Action<int, int> enq = (x, y) =>
-                    {
-                        int i = y * w + x;
-                        if (vis[i]) return;
-                        Color32 c = px[i];
-                        int diff = Mathf.Abs(c.r - bg.r) + Mathf.Abs(c.g - bg.g) + Mathf.Abs(c.b - bg.b);
-                        if (diff <= 48)
-                        {
-                            vis[i] = true;
-                            q.Enqueue(i);
-                        }
-                    };
-                    for (int x = 0; x < w; x++) { enq(x, 0); enq(x, h - 1); }
-                    for (int y = 0; y < h; y++) { enq(0, y); enq(w - 1, y); }
-                    int cleared = 0;
-                    while (q.Count > 0)
-                    {
-                        int i = q.Dequeue();
-                        px[i].a = 0;
-                        cleared++;
-                        int x = i % w, y = i / w;
-                        if (x > 0) enq(x - 1, y);
-                        if (x + 1 < w) enq(x + 1, y);
-                        if (y > 0) enq(x, y - 1);
-                        if (y + 1 < h) enq(x, y + 1);
-                    }
-                    if (cleared > 0 && cleared < (w * h * 85) / 100)
-                    {
-                        copy.SetPixels32(px);
-                        copy.Apply();
-                    }
-                }
-                copy.filterMode = FilterMode.Bilinear;
-                copy.wrapMode = TextureWrapMode.Clamp;
-                return copy;
-            }
-            catch
-            {
-                return src;
+                int burst = Mathf.RoundToInt(22 + (u - 1f) * 90f);
+                g.drawImageScale(boltImg, Mathf.RoundToInt(_boltEndX) - burst / 2, Mathf.RoundToInt(_boltEndY) - burst / 2, burst, burst, 0);
+                mFont.tahoma_7b_yellow.drawString(g, _boltSkillName + "!", Mathf.RoundToInt(_boltEndX), Mathf.RoundToInt(_boltEndY) - 26, mFont.CENTER);
             }
         }
 
         private static global::Image GetAuraImage(int form, Color col)
         {
-            string key = form + "_" + ColorUtility.ToHtmlStringRGB(col);
+            string key = $"aura_{form}_{Mathf.RoundToInt(col.r * 10)}_{Mathf.RoundToInt(col.g * 10)}";
             if (_auraCache.TryGetValue(key, out var cached) && cached != null) return cached;
 
-            const int sz = 64;
-            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            var px = new Color[sz * sz];
-            float c = (sz - 1) * 0.5f;
-            for (int y = 0; y < sz; y++)
+            const int W = 64, H = 24;
+            var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
+            var px = new Color[W * H];
+            for (int y = 0; y < H; y++)
             {
-                for (int x = 0; x < sz; x++)
+                float ny = (y - H * 0.5f) / (H * 0.45f);
+                for (int x = 0; x < W; x++)
                 {
-                    float dx = (x - c) / c, dy = (y - c) / c;
-                    float r = Mathf.Sqrt(dx * dx + dy * dy);
-                    if (r > 1f) { px[y * sz + x] = Color.clear; continue; }
-                    float ring = Mathf.Exp(-Mathf.Pow((r - 0.78f) * 9f, 2f));
-                    float core = Mathf.Clamp01(1f - r * 1.1f) * 0.35f;
-                    float a = Mathf.Clamp01((ring + core) * col.a);
-                    px[y * sz + x] = new Color(col.r, col.g, col.b, a);
+                    float nx = (x - W * 0.5f) / (W * 0.45f);
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    if (r > 1.0f) { px[y * W + x] = Color.clear; continue; }
+                    float ring = Mathf.Exp(-Mathf.Pow((r - 0.78f) / 0.14f, 2f));
+                    float fill = (1f - r) * 0.28f;
+                    float a = Mathf.Clamp01((ring * 0.85f + fill) * col.a);
+                    px[y * W + x] = new Color(col.r, col.g, col.b, a);
                 }
             }
-            tex.SetPixels(px); tex.Apply();
-            var img = new global::Image { texture = tex, w = sz, h = sz };
+            tex.SetPixels(px);
+            tex.Apply(false, false);
+
+            var img = new global::Image();
+            img.texture = tex;
+            img.w = W;
+            img.h = H;
             _auraCache[key] = img;
             return img;
         }
 
         private static global::Image GetBoltImage(string slug, Color col)
         {
-            if (_boltCache.TryGetValue(slug, out var cached) && cached != null) return cached;
-            const int sz = 48;
-            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            var px = new Color[sz * sz];
-            float c = (sz - 1) * 0.5f;
-            for (int y = 0; y < sz; y++)
+            string key = "bolt_" + slug;
+            if (_boltCache.TryGetValue(key, out var cached) && cached != null) return cached;
+
+            const int S = 40;
+            var tex = new Texture2D(S, S, TextureFormat.RGBA32, false);
+            var px = new Color[S * S];
+            float c = S * 0.5f;
+            for (int y = 0; y < S; y++)
             {
-                for (int x = 0; x < sz; x++)
+                for (int x = 0; x < S; x++)
                 {
-                    float dx = (x - c) / c, dy = (y - c) / c;
-                    float r = Mathf.Sqrt(dx * dx + dy * dy);
-                    float a = Mathf.Clamp01(Mathf.Pow(Mathf.Max(0f, 1f - r), 1.6f));
-                    Color mix = Color.Lerp(col, Color.white, Mathf.Clamp01(1f - r * 1.6f));
-                    px[y * sz + x] = new Color(mix.r, mix.g, mix.b, a);
+                    float d = Vector2.Distance(new Vector2(x, y), new Vector2(c, c)) / (S * 0.48f);
+                    if (d >= 1f) { px[y * S + x] = Color.clear; continue; }
+                    float core = Mathf.Pow(1f - d, 2.2f);
+                    Color cc = Color.Lerp(col, Color.white, core * 0.78f);
+                    cc.a = Mathf.Clamp01(1f - d * d);
+                    px[y * S + x] = cc;
                 }
             }
-            tex.SetPixels(px); tex.Apply();
-            var img = new global::Image { texture = tex, w = sz, h = sz };
-            _boltCache[slug] = img;
+            tex.SetPixels(px);
+            tex.Apply(false, false);
+
+            var img = new global::Image();
+            img.texture = tex;
+            img.w = S;
+            img.h = S;
+            _boltCache[key] = img;
             return img;
         }
     }

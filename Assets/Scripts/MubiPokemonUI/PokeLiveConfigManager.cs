@@ -84,6 +84,25 @@ namespace MubiPokemonUI
     }
 
     [Serializable]
+    public class LiveEggTierCfg
+    {
+        public int itemId;
+        public string title;
+        public string desc;
+        public int costGoldBar = 1;
+        public int costGoldBar10 = 9;
+        public int costDiamond = 50;
+        public int costDiamond10 = 450;
+        public float rateThuong = 30f;
+        public float rateHiem = 35f;
+        public float rateSsr = 22f;
+        public float rateBaChu = 9f;
+        public float rateCongHuong = 3f;
+        public float rateCucDai = 0.8f;
+        public float rateThanThoai = 0.2f;
+    }
+
+    [Serializable]
     public class LiveGameConfig
     {
         public int configVersion = 1;
@@ -91,6 +110,7 @@ namespace MubiPokemonUI
         public string serverNotice = "";
         public LiveProgressionCfg progression = new LiveProgressionCfg();
         public LiveRechargeCfg recharge = new LiveRechargeCfg();
+        public LiveEggTierCfg[] eggTiers = new LiveEggTierCfg[0];
         public LiveRewardBundle[] checkinDays = new LiveRewardBundle[0];
         public LiveRewardBundle[] onlineMilestones = new LiveRewardBundle[0];
         public LiveRewardBundle[] dailyQuests = new LiveRewardBundle[0];
@@ -107,6 +127,7 @@ namespace MubiPokemonUI
         public int dailyVnd;
         public int vndBalance;
         public int thoiVang;
+        public int diamondBalance;
         public string today;
     }
 
@@ -116,6 +137,17 @@ namespace MubiPokemonUI
         public bool ok;
         public string error;
         public LiveRewardBundle reward;
+    }
+
+    [Serializable]
+    public class EggHatchResponse
+    {
+        public bool ok;
+        public string error;
+        public int remainGoldBar;
+        public int remainDiamond;
+        public int costPaid;
+        public string currency;
     }
 
     /// <summary>
@@ -299,6 +331,49 @@ namespace MubiPokemonUI
                         ? resp.error
                         : "Không kết nối được server Giftcode hoặc mã không hợp lệ!";
                     onResult?.Invoke(false, err);
+                }
+            }
+        }
+
+        public void RequestEggHatch(int tierIdx, int count, string currency, int cost, Action<bool, string, int, int> onResult)
+        {
+            StartCoroutine(CoRequestEggHatch(tierIdx, count, currency, cost, onResult));
+        }
+
+        private IEnumerator CoRequestEggHatch(int tierIdx, int count, string currency, int cost, Action<bool, string, int, int> onResult)
+        {
+            string user = GetCurrentPlayerKey().Replace("\"", "");
+            string cur = (currency ?? "gold_bar").Replace("\"", "");
+            string payload = "{\"user\":\"" + user + "\",\"tierIdx\":" + tierIdx + ",\"count\":" + count + ",\"currency\":\"" + cur + "\",\"cost\":" + cost + "}";
+            string url = GetPanelBaseUrl() + "/api/hatch-egg";
+
+            using (var req = new UnityWebRequest(url, "POST"))
+            {
+                req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(payload));
+                req.downloadHandler = new DownloadHandlerBuffer();
+                req.SetRequestHeader("Content-Type", "application/json");
+                req.timeout = 8;
+                yield return req.SendWebRequest();
+
+                string body = req.downloadHandler != null ? req.downloadHandler.text : "";
+                EggHatchResponse resp = null;
+                try { resp = JsonUtility.FromJson<EggHatchResponse>(body); } catch { }
+
+                if (resp != null && resp.ok)
+                {
+                    if (CachedTopup != null)
+                    {
+                        CachedTopup.thoiVang = resp.remainGoldBar;
+                        CachedTopup.diamondBalance = resp.remainDiamond;
+                    }
+                    onResult?.Invoke(true, "OK", resp.remainGoldBar, resp.remainDiamond);
+                }
+                else
+                {
+                    string err = (resp != null && !string.IsNullOrEmpty(resp.error))
+                        ? resp.error
+                        : "Không đủ Thỏi Vàng / Kim Cương hoặc không kết nối được máy chủ Ấp Pet!";
+                    onResult?.Invoke(false, err, CachedTopup != null ? CachedTopup.thoiVang : 0, CachedTopup != null ? CachedTopup.diamondBalance : 0);
                 }
             }
         }
