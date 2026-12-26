@@ -948,17 +948,22 @@ namespace MubiPokemonUI
             _resultOverlay.SetActive(true);
             if (won && _activeOpponent != null)
             {
-                PokePetProgressStore.ShardsBaChu += _activeOpponent.rewardBaChu;
-                PokePetProgressStore.ShardsCongHuong += _activeOpponent.rewardCongHuong;
-                PokePetProgressStore.ShardsDynamax += _activeOpponent.rewardDynamax;
-                PokePetProgressStore.ExpStones += _activeOpponent.rewardExp;
+                float rMul = PokeLiveConfigManager.Current?.progression != null ? Mathf.Max(0.1f, PokeLiveConfigManager.Current.progression.arenaRewardMult) : 1f;
+                int rBc = Mathf.RoundToInt(_activeOpponent.rewardBaChu * rMul);
+                int rCh = Mathf.RoundToInt(_activeOpponent.rewardCongHuong * rMul);
+                int rDm = Mathf.RoundToInt(_activeOpponent.rewardDynamax * rMul);
+                int rExp = Mathf.RoundToInt(_activeOpponent.rewardExp * rMul);
+                PokePetProgressStore.ShardsBaChu += rBc;
+                PokePetProgressStore.ShardsCongHuong += rCh;
+                PokePetProgressStore.ShardsDynamax += rDm;
+                PokePetProgressStore.ExpStones += rExp;
                 PokePetProgressStore.ArenaPoints += _activeOpponent.rewardPoints;
 
                 _resultTitleText.text = "CHIẾN THẮNG ĐẤU TRƯỜNG 3v3!";
                 _resultDescText.text =
                     $"Hạ gục <b>{_activeOpponent.trainerName}</b> sau {_roundCount} hiệp!\n\n" +
-                    $"<color=#FFD700>+{_activeOpponent.rewardBaChu} Mảnh Bá Chủ</color>  •  <color=#FF88EE>+{_activeOpponent.rewardCongHuong} Mảnh Cộng Hưởng</color>\n" +
-                    $"<color=#FF5566>+{_activeOpponent.rewardDynamax} Mảnh Dynamax</color>  •  <color=#66FF88>+{_activeOpponent.rewardExp} Đá EXP & +{_activeOpponent.rewardPoints} Điểm Rank</color>";
+                    $"<color=#FFD700>+{rBc} Mảnh Bá Chủ</color>  •  <color=#FF88EE>+{rCh} Mảnh Cộng Hưởng</color>\n" +
+                    $"<color=#FF5566>+{rDm} Mảnh Dynamax</color>  •  <color=#66FF88>+{rExp} Đá EXP & +{_activeOpponent.rewardPoints} Điểm Rank</color>";
             }
             else
             {

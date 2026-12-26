@@ -223,6 +223,7 @@ namespace MubiPokemonUI
             for (int i = _resultGrid.childCount - 1; i >= 0; i--)
                 Destroy(_resultGrid.GetChild(i).gameObject);
 
+            float eMul = PokeLiveConfigManager.Current?.progression != null ? Mathf.Max(0.1f, PokeLiveConfigManager.Current.progression.eggRewardMult) : 1f;
             _totalOpened += count;
             for (int i = 0; i < count; i++)
             {
@@ -231,10 +232,10 @@ namespace MubiPokemonUI
 
                 if (tierIdx >= 3 && r < 0.35f)
                 {
-                    int qty = UnityEngine.Random.Range(35, 75);
+                    int qty = Mathf.RoundToInt(UnityEngine.Random.Range(35, 75) * eMul);
                     if (tierIdx == 4)
                     {
-                        int dm = UnityEngine.Random.Range(80, 160);
+                        int dm = Mathf.RoundToInt(UnityEngine.Random.Range(80, 160) * eMul);
                         _phienSangThe += dm;
                         PokePetProgressStore.ShardsDynamax += dm;
                         label = $"Mảnh Dynamax\nx{dm}";
@@ -254,7 +255,7 @@ namespace MubiPokemonUI
                 }
                 else if (tierIdx >= 1 && r < 0.45f)
                 {
-                    int qty = UnityEngine.Random.Range(25, 55);
+                    int qty = Mathf.RoundToInt(UnityEngine.Random.Range(25, 55) * eMul);
                     _shardBaChu += qty;
                     PokePetProgressStore.ShardsBaChu += qty;
                     label = $"Mảnh Bá Chủ\nx{qty}";

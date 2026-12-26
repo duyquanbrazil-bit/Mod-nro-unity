@@ -80,14 +80,17 @@ namespace MubiPokemonUI
         {
             int idx = UnityEngine.Random.Range(0, DragonHeraPetUI.Roster.Length);
             var pet = DragonHeraPetUI.Roster[idx];
+            var prog = PokeLiveConfigManager.Current != null && PokeLiveConfigManager.Current.progression != null
+                ? PokeLiveConfigManager.Current.progression
+                : new LiveProgressionCfg();
             PokePetProgressStore.ActiveCompanionRosterIndex = idx;
             PokePetProgressStore.IsCompanionFollowing = true;
-            PokePetProgressStore.ShardsBaChu += 30;
-            PokePetProgressStore.ShardsCongHuong += 25;
-            PokePetProgressStore.ShardsDynamax += 60;
-            PokePetProgressStore.ExpStones += 12;
+            PokePetProgressStore.ShardsBaChu += prog.bossDropBaChu;
+            PokePetProgressStore.ShardsCongHuong += prog.bossDropCongHuong;
+            PokePetProgressStore.ShardsDynamax += prog.bossDropDynamax;
+            PokePetProgressStore.ExpStones += prog.bossDropExp;
             MubiMusicManager.Instance?.PlaySFX("sfx_evolve");
-            HudPokeButtons.ShowQuickToast($"Hạ {bossName}! Nhận Đệ Tử Pokémon: {pet.name} + 30 Mảnh BC / 25 CH / 60 Dynamax!");
+            HudPokeButtons.ShowQuickToast($"Hạ {bossName}! Nhận Đệ Tử Pokémon: {pet.name} + {prog.bossDropBaChu} BC / {prog.bossDropCongHuong} CH / {prog.bossDropDynamax} Dynamax!");
         }
 
         /// <summary>

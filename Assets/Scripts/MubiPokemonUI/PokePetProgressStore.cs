@@ -19,6 +19,13 @@ namespace MubiPokemonUI
         public const int REQ_SHARDS_CONGHUONG = 300;
         public const int REQ_SHARDS_DYNAMAX = 1000;
 
+        public static int ReqBaChuLive = REQ_SHARDS_BACHU;
+        public static int ReqCongHuongLive = REQ_SHARDS_CONGHUONG;
+        public static int ReqDynamaxLive = REQ_SHARDS_DYNAMAX;
+
+        public static bool IsLiveRewardClaimed(string key) => PlayerPrefs.GetInt(PFX + "LIVE_CLM_" + key, 0) == 1;
+        public static void MarkLiveRewardClaimed(string key) { PlayerPrefs.SetInt(PFX + "LIVE_CLM_" + key, 1); PlayerPrefs.Save(); }
+
         public struct EvoRequirement
         {
             public int currentForm;
@@ -279,21 +286,21 @@ namespace MubiPokemonUI
             {
                 req.prevFormSatisfied = true;
                 req.matName = "Mảnh Bá Chủ";
-                req.reqMatCount = REQ_SHARDS_BACHU; // 300
+                req.reqMatCount = ReqBaChuLive;
                 req.haveMatCount = ShardsBaChu;
             }
             else if (targetStage == 2)
             {
                 req.prevFormSatisfied = (curForm >= 1); // Phải lên Bá Chủ trước!
                 req.matName = "Mảnh Cộng Hưởng";
-                req.reqMatCount = REQ_SHARDS_CONGHUONG; // 300
+                req.reqMatCount = ReqCongHuongLive;
                 req.haveMatCount = ShardsCongHuong;
             }
             else
             {
                 req.prevFormSatisfied = (curForm >= 2); // Phải lên Cộng Hưởng trước!
                 req.matName = "Mảnh Dynamax";
-                req.reqMatCount = REQ_SHARDS_DYNAMAX; // 1000
+                req.reqMatCount = ReqDynamaxLive;
                 req.haveMatCount = ShardsDynamax;
             }
 
@@ -327,9 +334,9 @@ namespace MubiPokemonUI
             var req = EvaluateEvolution(slug, targetStage);
             if (!req.canEvolve) { msg = req.failReason; return false; }
 
-            if (targetStage == 1) ShardsBaChu -= REQ_SHARDS_BACHU;
-            else if (targetStage == 2) ShardsCongHuong -= REQ_SHARDS_CONGHUONG;
-            else if (targetStage == 3) ShardsDynamax -= REQ_SHARDS_DYNAMAX;
+            if (targetStage == 1) ShardsBaChu -= ReqBaChuLive;
+            else if (targetStage == 2) ShardsCongHuong -= ReqCongHuongLive;
+            else if (targetStage == 3) ShardsDynamax -= ReqDynamaxLive;
 
             PlayerPrefs.SetInt(PFX + "FM_" + slug, targetStage);
             PlayerPrefs.Save();

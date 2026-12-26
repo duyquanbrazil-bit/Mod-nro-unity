@@ -718,13 +718,13 @@ namespace MubiPokemonUI
             var curBox = Box(_tabContentHost, new Vector2(0.03f, 0.79f), new Vector2(0.97f, 0.88f), new Color(0.07f, 0.20f, 0.38f, 1f));
             Label(curBox.transform,
                 $"Hình thái hiện tại: <color=#FFD700>{PokePetProgressStore.GetFormLabel(curForm)}</color>  " +
-                "(Thường → Bá Chủ [300] → Cộng Hưởng [300] → Cực Đại [1000])",
+                $"(Thường → Bá Chủ [{PokePetProgressStore.ReqBaChuLive}] → Cộng Hưởng [{PokePetProgressStore.ReqCongHuongLive}] → Cực Đại [{PokePetProgressStore.ReqDynamaxLive}])",
                 11, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
 
             string[] titles = {
-                "BẬC 1: TIẾN HOÁ BÁ CHỦ (300 Mảnh Bá Chủ)",
-                "BẬC 2: TIẾN HOÁ CỘNG HƯỞNG (Đã Bá Chủ + 300 Mảnh CH)",
-                "BẬC 3: TIẾN HOÁ CỰC ĐẠI DYNAMAX (Đã CH + 1000 Mảnh Dynamax)"
+                $"BẬC 1: TIẾN HOÁ BÁ CHỦ ({PokePetProgressStore.ReqBaChuLive} Mảnh Bá Chủ)",
+                $"BẬC 2: TIẾN HOÁ CỘNG HƯỞNG (Đã Bá Chủ + {PokePetProgressStore.ReqCongHuongLive} Mảnh CH)",
+                $"BẬC 3: TIẾN HOÁ CỰC ĐẠI DYNAMAX (Đã CH + {PokePetProgressStore.ReqDynamaxLive} Mảnh Dynamax)"
             };
             Color[] accents = {
                 new Color(1.00f, 0.62f, 0.12f),
