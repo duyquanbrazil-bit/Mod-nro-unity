@@ -102,18 +102,8 @@ namespace PokeNRO.UI
 
         private void Update()
         {
-            try
-            {
-                if (_hudBtnObj != null)
-                {
-                    bool show = MubiCommandBridge.ShouldShowHud() && !PokeUiIconHelper.IsAnyPokemonModalOpen();
-                    if (_hudBtnObj.activeSelf != show)
-                        _hudBtnObj.SetActive(show);
-                }
-            }
-            catch
-            {
-            }
+            if (_hudBtnObj != null && _hudBtnObj.activeSelf)
+                _hudBtnObj.SetActive(false);
         }
 
         private void BuildHudButton(Transform parent)
@@ -274,10 +264,14 @@ namespace PokeNRO.UI
 
         private void OpenPetModal()
         {
-            if (_petModalObj == null) return;
-            PokeUiIconHelper.BeginOpenModal("PokePet7Tab");
-            _petModalObj.SetActive(true);
-            SelectTab(0);
+            var petUi = DragonHeraPetUI.Instance ?? FindObjectOfType<DragonHeraPetUI>();
+            if (petUi == null)
+            {
+                var go = new GameObject("DragonHeraPetUI_Host");
+                DontDestroyOnLoad(go);
+                petUi = go.AddComponent<DragonHeraPetUI>();
+            }
+            petUi.Open(null, 0);
         }
 
         private void ClosePetModal()
@@ -449,6 +443,23 @@ namespace PokeNRO.UI
                     copy.Apply();
                     copy.filterMode = FilterMode.Bilinear;
                     copy.wrapMode = TextureWrapMode.Clamp;
+
+                    // Reject corrupted pitch-black silhouette previews (e.g. Đại Thiên Sứ [77])
+                    long lumSum = 0;
+                    int opaqueCnt = 0;
+                    for (int k = 0; k < px.Length; k++)
+                    {
+                        if (px[k].a > 40)
+                        {
+                            lumSum += (px[k].r + px[k].g + px[k].b);
+                            opaqueCnt++;
+                        }
+                    }
+                    if (opaqueCnt < 16 || (lumSum / (float)(opaqueCnt * 3)) < 36f)
+                    {
+                        Destroy(copy);
+                        return null;
+                    }
                     return copy;
                 }
                 Destroy(copy);

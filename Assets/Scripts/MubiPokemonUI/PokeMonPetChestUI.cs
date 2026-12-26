@@ -229,17 +229,35 @@ namespace MubiPokemonUI
                 string label; string badge; Color col; Texture2D portrait;
                 float r = UnityEngine.Random.value;
 
-                if (tierIdx >= 3 && r < 0.25f)
+                if (tierIdx >= 3 && r < 0.35f)
                 {
-                    int qty = UnityEngine.Random.Range(5, 16);
-                    if (tierIdx == 4) { _phienSangThe += 1; label = "Phiến Sáng Thế\nArceus x1"; badge = "THẦN THOẠI"; col = new Color(1f, 0.90f, 0.25f); portrait = PokeUiIconHelper.GetIconTexture("Pokedex/BagIcons/item_06", "star", col); }
-                    else { _shardCongHuong += qty; label = $"Sticker Cộng Hưởng\nx{qty} (3961)"; badge = "CỘNG HƯỞNG"; col = new Color(0.84f, 0.36f, 1f); portrait = PokeUiIconHelper.GetIconTexture("Pokedex/UI/pdx_badge_synergy", "shard", col); }
+                    int qty = UnityEngine.Random.Range(35, 75);
+                    if (tierIdx == 4)
+                    {
+                        int dm = UnityEngine.Random.Range(80, 160);
+                        _phienSangThe += dm;
+                        PokePetProgressStore.ShardsDynamax += dm;
+                        label = $"Mảnh Dynamax\nx{dm}";
+                        badge = "CỰC ĐẠI";
+                        col = new Color(1f, 0.30f, 0.42f);
+                        portrait = PokeUiIconHelper.GetIconTexture("Pokedex/BagIcons/item_06", "star", col);
+                    }
+                    else
+                    {
+                        _shardCongHuong += qty;
+                        PokePetProgressStore.ShardsCongHuong += qty;
+                        label = $"Mảnh Cộng Hưởng\nx{qty}";
+                        badge = "CỘNG HƯỞNG";
+                        col = new Color(0.84f, 0.36f, 1f);
+                        portrait = PokeUiIconHelper.GetIconTexture("Pokedex/UI/pdx_badge_synergy", "shard", col);
+                    }
                 }
-                else if (tierIdx == 2 && r < 0.25f)
+                else if (tierIdx >= 1 && r < 0.45f)
                 {
-                    int qty = UnityEngine.Random.Range(5, 15);
+                    int qty = UnityEngine.Random.Range(25, 55);
                     _shardBaChu += qty;
-                    label = $"Sticker Bá Chủ\nx{qty} (3960)";
+                    PokePetProgressStore.ShardsBaChu += qty;
+                    label = $"Mảnh Bá Chủ\nx{qty}";
                     badge = "BÁ CHỦ";
                     col = new Color(1f, 0.58f, 0.14f);
                     portrait = PokeUiIconHelper.GetIconTexture("Pokedex/UI/pdx_badge_overlord", "shard", col);
@@ -250,7 +268,9 @@ namespace MubiPokemonUI
                     _unlockedPets.Add(p.slug);
                     _lastHatchedSlug = p.slug;
                     _lastHatchedName = p.name;
-                    label = p.name;
+                    PokePetProgressStore.ExpStones += 4;
+                    PokePetProgressStore.Berries += 2;
+                    label = p.name + "\n(+4 Đá EXP)";
                     badge = p.rarity;
                     col = p.col;
                     portrait = Resources.Load<Texture2D>("Pokedex/Heads/" + p.slug) ?? PokeUiIconHelper.GetIconTexture(null, "pokeball", col);
@@ -270,12 +290,11 @@ namespace MubiPokemonUI
                 SetAnchor(nTxt.rectTransform, new Vector2(0.04f, 0.03f), new Vector2(0.96f, 0.28f));
             }
 
-            _resultHeaderText.text = $"ĐÃ ẤP x{count} {tier.title.ToUpper()} THÀNH CÔNG!";
-            _statsText.text = $"Đã ấp: {_totalOpened} trứng  |  Pet: {_unlockedPets.Count}/16  |  Bá Chủ: {_shardBaChu}  |  CH: {_shardCongHuong}  |  Phiến: {_phienSangThe}";
+            _resultHeaderText.text = $"ĐÃ ẤP x{count} {tier.title.ToUpper()} — ĐÃ CỘNG VÀO KHO PET 7-TAB!";
+            _statsText.text = $"Bá Chủ: {PokePetProgressStore.ShardsBaChu}/300  |  CH: {PokePetProgressStore.ShardsCongHuong}/300  |  Dynamax: {PokePetProgressStore.ShardsDynamax}/1000  |  EXP: {PokePetProgressStore.ExpStones}";
 
             MubiMusicManager.Instance?.PlaySFX(tierIdx >= 3 ? "sfx_evolve" : "sfx_claim");
             MubiSkillVFXManager.Instance?.PlaySkillBurst("egg_" + tier.itemId, new Vector2(0.68f, 0.50f), tier.glowColor);
-            try { MubiCommandBridge.SendCommand($"pet_egg_hatch:{tier.itemId}:{count}", $"Ấp {tier.title} x{count}"); } catch { }
         }
 
         static void MakeIconActionBtn(Transform parent, string label, string resPath, string fallbackKind, Vector2 min, Vector2 max, Color bg, UnityEngine.Events.UnityAction onClick, int fontSize = 13)

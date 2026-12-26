@@ -36,6 +36,8 @@ namespace PokeMaster.UI
         private Transform _stageRoot;
         private Transform _pedestalRoot;
         private Transform _turntableRoot;
+        public Transform StageRoot => _stageRoot;
+        public Transform TurntableRoot => _turntableRoot;
         private Transform _upperHoloDisc;
         private Transform _lowerHoloDisc;
         private Transform _floatingParticlesRoot;
@@ -390,10 +392,17 @@ namespace PokeMaster.UI
             string diskPath = Path.Combine(Application.dataPath, $"Resources/Pokedex/Models/{modelKey}.bytes");
             if (File.Exists(diskPath))
                 rawBytes = File.ReadAllBytes(diskPath);
+            else
+            {
+                string drivePath = Path.Combine(Application.dataPath, $"Resources/PokeDrive3D/Models/{modelKey}.bytes");
+                if (File.Exists(drivePath))
+                    rawBytes = File.ReadAllBytes(drivePath);
+            }
 #endif
             if (rawBytes == null || rawBytes.Length < 32)
             {
-                var ta = Resources.Load<TextAsset>($"Pokedex/Models/{modelKey}");
+                var ta = Resources.Load<TextAsset>($"Pokedex/Models/{modelKey}")
+                      ?? Resources.Load<TextAsset>($"PokeDrive3D/Models/{modelKey}");
                 if (ta != null) rawBytes = ta.bytes;
             }
             if (rawBytes == null || rawBytes.Length < 32)
@@ -692,7 +701,7 @@ namespace PokeMaster.UI
             Renderer fallbackRend,
             bool isDynamax = false)
         {
-            if (modelTf == null || _turntableRoot == null)
+            if (modelTf == null)
                 return;
 
             int vCount = restPos != null ? restPos.Count : 0;

@@ -1,394 +1,277 @@
 using System;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.UI;
 using PokeMaster.UI;
-using PokeNRO.UI;
 
 namespace MubiPokemonUI
 {
     /// <summary>
-    /// Auto-bootstraps all Pokémon runtime controllers on scene load (zero Unity Scene setup required)
-    /// and draws a compact 5-button icon dock in the top-right corner directly in OnGUI() above legacy NRO OnGUI().
-    /// All Texture2D icons and button backgrounds are created and cached ONCE in Awake() (zero Texture2D allocations in OnGUI()).
+    /// Dragon Hera-style floating borderless emblem Dock drawn cleanly inside OnGUI().
+    /// - Auto-bootstraps all Pokémon controllers via RuntimeInitializeOnLoadMethod.
+    /// - Pure floating game emblems (NO square boxes, NO harsh rectangular borders) with
+    ///   soft radial glow & dark-outlined labels matching Dragon Hera's top-right HUD.
+    /// - Zero Texture2D allocation inside OnGUI(); all icons & glow textures cached once in Awake().
     /// </summary>
     public class PokeOnGuiDock : MonoBehaviour
     {
         public static PokeOnGuiDock Instance { get; private set; }
 
-        private Canvas _petHostCanvas;
-        private DragonHeraPetUI _petUi;
+        private struct DockButtonDef
+        {
+            public string label;
+            public string resIconPath;
+            public string fallbackKind;
+            public Color accentColor;
+            public Action onClick;
+        }
 
-        // All Textures & GUIStyles cached once in Awake() / first OnGUI skin bind
-        private Texture2D _barBgTex;
-        private Texture2D _barBorderTex;
-        private Texture2D[] _btnTexNormal;
-        private Texture2D[] _btnTexActive;
-        private Texture2D[] _btnIcons;
-
-        private GUIStyle _barStyle;
-        private GUIStyle[] _btnStyles;
+        private DockButtonDef[] _buttons;
+        private Texture2D[] _cachedIcons;
+        private Texture2D[] _cachedEmblemDiscs;
         private GUIStyle _labelStyle;
-        private int _lastFontSize = -1;
-
-        private static readonly string[] ButtonLabels =
-        {
-            "PokéDex 3D",
-            "Trứng/Pet",
-            "Đấu Trường",
-            "Sự Kiện",
-            "Túi PKM"
-        };
-
-        private static readonly string[] ButtonResourceIcons =
-        {
-            "Pokedex/UI/pdx_btn_pokeball_gold",
-            "Pokedex/BagIcons/item_01",
-            "Pokedex/BagIcons/item_25",
-            "Pokedex/BagIcons/item_30",
-            "Pokedex/UI/pdx_icon_bag"
-        };
-
-        private static readonly string[] ButtonFallbackKinds =
-        {
-            "pokeball",
-            "egg",
-            "swords",
-            "gift",
-            "bag"
-        };
-
-        private static readonly Color[] ButtonColors =
-        {
-            new Color(0.10f, 0.44f, 0.86f, 0.94f), // PokéDex 3D
-            new Color(0.90f, 0.48f, 0.10f, 0.94f), // Trứng/Pet
-            new Color(0.68f, 0.18f, 0.78f, 0.94f), // Đấu Trường 3v3
-            new Color(0.86f, 0.62f, 0.08f, 0.94f), // Sự Kiện
-            new Color(0.08f, 0.62f, 0.50f, 0.94f)  // Túi PKM
-        };
+        private GUIStyle _labelShadowStyle;
+        private bool _stylesReady;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void AutoInit()
+        private static void AutoBootstrapPokemonSystems()
         {
-            try
-            {
-                if (Instance != null) return;
-                var dockGo = new GameObject("PokeOnGuiDock_Root");
-                DontDestroyOnLoad(dockGo);
-                Instance = dockGo.AddComponent<PokeOnGuiDock>();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning("[PokeOnGuiDock] AutoInit error: " + ex.Message);
-            }
+            if (Instance != null) return;
+            var existing = FindObjectOfType<PokeOnGuiDock>();
+            if (existing != null) { Instance = existing; return; }
+
+            var host = new GameObject("PokeNRO_OnGuiDock_Host");
+            DontDestroyOnLoad(host);
+            Instance = host.AddComponent<PokeOnGuiDock>();
         }
 
         private void Awake()
         {
-            if (Instance != null && Instance != this)
-            {
-                Destroy(gameObject);
-                return;
-            }
+            if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
             DontDestroyOnLoad(gameObject);
-            useGUILayout = false;
 
-            EnsureEventSystem();
-            EnsurePetHostCanvas();
-            EnsureAllPokemonControllers();
-            CacheDockTexturesAndIconsOnce();
+            EnsureAllControllers();
+            InitDockButtonsAndCacheIcons();
         }
 
-        private void EnsureAllPokemonControllers()
+        private void EnsureAllControllers()
         {
-            EnsureController<MubiBackgroundOverrider>("PokeMon_MubiBackgroundOverrider");
-            EnsureController<MubiMusicManager>("PokeMon_MubiMusicManager");
-            EnsureController<MubiSkillVFXManager>("PokeMon_MubiSkillVFXManager");
-            _petUi = EnsureController<DragonHeraPetUI>("PokeMon_DragonHeraPetUI");
-            var stage = EnsureController<Pokedex3DStageController>("PokeMon_Pokedex3DStageController");
-            if (stage != null)
-            {
-                stage.SetStageActive(false);
-            }
-            EnsureController<PokeMonPetChestUI>("PokeMon_PokeMonPetChestUI");
-            EnsureController<PokeMonDragonHeraBagUI>("PokeMon_PokeMonDragonHeraBagUI");
-            EnsureController<PokeArena25DController>("PokeMon_PokeArena25DController");
-            EnsureController<PokeDaiChienEventUI>("PokeMon_PokeDaiChienEventUI");
-            EnsureController<PokeMonHeroFusion3DController>("PokeMon_PokeMonHeroFusion3DController");
+            EnsureController<MubiBackgroundOverrider>("MubiBackgroundOverrider");
+            EnsureController<MubiMusicManager>("MubiMusicManager");
+            EnsureController<MubiSkillVFXManager>("MubiSkillVFXManager");
+            EnsureController<DragonHeraPetUI>("DragonHeraPetUI_Host");
+            EnsureController<PokeSkillVfx3DRuntime>("PokeSkillVfx3D_Runtime");
+
+            var stage = EnsureController<Pokedex3DStageController>("Mubi_CosmicPokedex3DStage");
+            if (stage != null) stage.SetStageActive(false);
+
+            EnsureController<PokeMonPetChestUI>("PokeMonPetChestUI_Host");
+            EnsureController<PokeMonDragonHeraBagUI>("PokeMonDragonHeraBagUI_Host");
+            EnsureController<PokeArena25DController>("PokeArena25D_Controller");
+            EnsureController<PokeDaiChienEventUI>("PokeDaiChienEventUI_Host");
+            EnsureController<PokeMonHeroFusion3DController>("PokeMonHeroFusion3D_Host");
         }
 
-        private void CacheDockTexturesAndIconsOnce()
+        private static T EnsureController<T>(string objName) where T : MonoBehaviour
         {
-            _barBgTex = MakeSolidTex(new Color(0.03f, 0.08f, 0.18f, 0.62f));
-            _barBorderTex = null;
-
-            int n = ButtonLabels.Length;
-            _btnTexNormal = new Texture2D[n];
-            _btnTexActive = new Texture2D[n];
-            _btnIcons = new Texture2D[n];
-
-            for (int i = 0; i < n; i++)
-            {
-                Color c = ButtonColors[i];
-                _btnTexNormal[i] = MakeBorderlessRoundedBtnTex(new Color(c.r * 0.55f, c.g * 0.55f, c.b * 0.55f, 0.80f));
-                _btnTexActive[i] = MakeBorderlessRoundedBtnTex(new Color(c.r * 0.85f, c.g * 0.85f, c.b * 0.85f, 0.96f));
-                _btnIcons[i] = PokeUiIconHelper.GetIconTexture(ButtonResourceIcons[i], ButtonFallbackKinds[i], c);
-            }
-        }
-
-        private static T EnsureController<T>(string goName) where T : MonoBehaviour
-        {
-            T existing = FindObjectOfType<T>();
+            var existing = FindObjectOfType<T>();
             if (existing != null) return existing;
-            var go = new GameObject(goName);
+            var go = new GameObject(objName);
             DontDestroyOnLoad(go);
             return go.AddComponent<T>();
         }
 
-        private static void EnsureEventSystem()
+        private void InitDockButtonsAndCacheIcons()
         {
-            if (FindObjectOfType<EventSystem>() != null) return;
-            var es = new GameObject("PokeMon_EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-            DontDestroyOnLoad(es);
-        }
-
-        private void EnsurePetHostCanvas()
-        {
-            if (_petHostCanvas != null) return;
-            var cgo = new GameObject("PokeOnGuiDock_PetHostCanvas");
-            cgo.transform.SetParent(transform, false);
-            _petHostCanvas = cgo.AddComponent<Canvas>();
-            _petHostCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            _petHostCanvas.sortingOrder = 999;
-
-            var scaler = cgo.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280f, 720f);
-            scaler.matchWidthOrHeight = 0.5f;
-
-            cgo.AddComponent<GraphicRaycaster>();
-        }
-
-        public static bool IsAnyPokemonModalOpen() => PokeUiIconHelper.IsAnyPokemonModalOpen();
-
-        private void OpenModalByIndex(int index)
-        {
-            EnsureEventSystem();
-            PokeUiIconHelper.SuppressNroPointerAndChat(0.35f);
-            MubiMusicManager.Instance?.PlaySFX("sfx_click");
-
-            switch (index)
+            _buttons = new DockButtonDef[]
             {
-                case 0: // PokéDex 3D
-                    if (_petUi == null) _petUi = EnsureController<DragonHeraPetUI>("PokeMon_DragonHeraPetUI");
-                    EnsurePetHostCanvas();
-                    _petUi.Open(_petHostCanvas.transform);
-                    break;
-                case 1: // Trứng/Pet
-                    PokeMonPetChestUI.Open();
-                    break;
-                case 2: // Đấu Trường 3v3
-                    PokeArena25DController.OpenArena3v3();
-                    break;
-                case 3: // Sự Kiện
-                    PokeDaiChienEventUI.Open(0);
-                    break;
-                case 4: // Túi PKM
-                    PokeMonDragonHeraBagUI.Open(0);
-                    break;
+                new DockButtonDef { label = "Pet 7-Tab",  resIconPath = "Pokedex/UI/pdx_btn_pokeball_gold", fallbackKind = "pokeball", accentColor = new Color(0.16f, 0.62f, 0.98f), onClick = () => OpenPet7Tab(0) },
+                new DockButtonDef { label = "Trứng Pet",  resIconPath = "Pokedex/UI/pdx_badge_synergy",     fallbackKind = "egg",      accentColor = new Color(0.96f, 0.56f, 0.14f), onClick = OpenPetChest },
+                new DockButtonDef { label = "Đấu 3v3",    resIconPath = "Pokedex/BagIcons/item_25",         fallbackKind = "swords",   accentColor = new Color(0.92f, 0.24f, 0.36f), onClick = OpenArena3v3 },
+                new DockButtonDef { label = "Sự Kiện",    resIconPath = "Pokedex/BagIcons/item_30",         fallbackKind = "gift",     accentColor = new Color(0.76f, 0.32f, 0.96f), onClick = OpenEvents },
+                new DockButtonDef { label = "Hành Trang", resIconPath = "Pokedex/BagIcons/item_01",         fallbackKind = "bag",      accentColor = new Color(0.18f, 0.78f, 0.44f), onClick = OpenBag },
+                new DockButtonDef { label = "Theo Phụ",   resIconPath = "Pokedex/UI/pdx_badge_overlord",    fallbackKind = "star",     accentColor = new Color(1.00f, 0.80f, 0.16f), onClick = ToggleCompanionQuick }
+            };
+
+            _cachedIcons = new Texture2D[_buttons.Length];
+            _cachedEmblemDiscs = new Texture2D[_buttons.Length];
+            for (int i = 0; i < _buttons.Length; i++)
+            {
+                _cachedIcons[i] = PokeUiIconHelper.GetIconTexture(_buttons[i].resIconPath, _buttons[i].fallbackKind, _buttons[i].accentColor);
+                _cachedEmblemDiscs[i] = BuildGlossyCircleEmblem(64, _buttons[i].accentColor);
             }
+        }
+
+        /// <summary>
+        /// Builds a soft, glossy Dragon Hera-style circular emblem backing (zero hard square border!).
+        /// Cached once in Awake().
+        /// </summary>
+        private static Texture2D BuildGlossyCircleEmblem(int sz, Color accent)
+        {
+            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var px = new Color[sz * sz];
+            float c = (sz - 1) * 0.5f;
+            Color darkCore = new Color(0.05f, 0.11f, 0.24f, 0.84f);
+            Color topGloss = Color.Lerp(accent, Color.white, 0.45f);
+
+            for (int y = 0; y < sz; y++)
+            {
+                for (int x = 0; x < sz; x++)
+                {
+                    float dx = (x - c) / c;
+                    float dy = (y - c) / c;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (r > 1.0f) { px[y * sz + x] = Color.clear; continue; }
+
+                    // Soft outer drop shadow + subtle glowing rim, NO thick harsh ring
+                    if (r > 0.88f)
+                    {
+                        float a = Mathf.Clamp01((1.0f - r) / 0.12f) * 0.35f;
+                        px[y * sz + x] = new Color(0f, 0f, 0f, a);
+                        continue;
+                    }
+
+                    float tGrad = Mathf.Clamp01((dy + 0.88f) / 1.76f);
+                    Color col = Color.Lerp(darkCore, Color.Lerp(darkCore, accent, 0.55f), tGrad);
+
+                    // Top crescent specular highlight like Dragon Hera circular emblems
+                    float spec = Mathf.Exp(-Mathf.Pow((dy - 0.42f) * 3.8f, 2f)) * Mathf.Clamp01(1f - Mathf.Abs(dx) * 1.15f);
+                    col = Color.Lerp(col, topGloss, spec * 0.38f);
+                    col.a = 0.88f;
+                    px[y * sz + x] = col;
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            return tex;
+        }
+
+        private void EnsureGuiStyles()
+        {
+            if (_stylesReady) return;
+            _stylesReady = true;
+            _labelStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.UpperCenter,
+                fontStyle = FontStyle.Bold,
+                wordWrap = false,
+                clipping = TextClipping.Overflow
+            };
+            _labelStyle.normal.textColor = Color.white;
+
+            _labelShadowStyle = new GUIStyle(_labelStyle);
+            _labelShadowStyle.normal.textColor = new Color(0f, 0f, 0f, 0.92f);
         }
 
         private void Update()
         {
             bool anyOpen = PokeUiIconHelper.IsAnyPokemonModalOpen();
-            if (Main.PauseNroGui != anyOpen)
-            {
-                Main.PauseNroGui = anyOpen;
-                if (!anyOpen)
-                {
-                    PokeUiIconHelper.EnsureAll3DCamerasOff();
-                }
-            }
-        }
-
-        private void EnsureStyles(int fontSize)
-        {
-            if (_barStyle == null)
-            {
-                _barStyle = new GUIStyle(GUI.skin.box);
-                _barStyle.normal.background = _barBgTex;
-                _barStyle.border = new RectOffset(0, 0, 0, 0);
-                _barStyle.padding = new RectOffset(0, 0, 0, 0);
-            }
-
-            if (_btnStyles == null)
-            {
-                int n = ButtonLabels.Length;
-                _btnStyles = new GUIStyle[n];
-                for (int i = 0; i < n; i++)
-                {
-                    var st = new GUIStyle(GUI.skin.button);
-                    st.alignment = TextAnchor.LowerCenter;
-                    st.fontStyle = FontStyle.Bold;
-                    st.wordWrap = false;
-                    st.normal.background = _btnTexNormal[i];
-                    st.hover.background = _btnTexActive[i];
-                    st.active.background = _btnTexActive[i];
-                    st.normal.textColor = Color.white;
-                    st.hover.textColor = Color.white;
-                    st.active.textColor = new Color(1f, 0.95f, 0.65f, 1f);
-                    st.border = new RectOffset(6, 6, 6, 6);
-                    st.padding = new RectOffset(2, 2, 2, 2);
-                    st.margin = new RectOffset(0, 0, 0, 0);
-                    _btnStyles[i] = st;
-                }
-            }
-
-            if (_labelStyle == null)
-            {
-                _labelStyle = new GUIStyle(GUI.skin.label);
-                _labelStyle.alignment = TextAnchor.MiddleCenter;
-                _labelStyle.fontStyle = FontStyle.Bold;
-                _labelStyle.wordWrap = false;
-                _labelStyle.normal.textColor = Color.white;
-                _labelStyle.padding = new RectOffset(0, 0, 0, 0);
-            }
-
-            if (_lastFontSize != fontSize)
-            {
-                _lastFontSize = fontSize;
-                _labelStyle.fontSize = fontSize;
-            }
-        }
-
-        private static Texture2D MakeSolidTex(Color col)
-        {
-            var tex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-            tex.SetPixel(0, 0, col);
-            tex.Apply();
-            tex.hideFlags = HideFlags.HideAndDontSave;
-            return tex;
-        }
-
-        private static Texture2D MakeBorderlessRoundedBtnTex(Color fill)
-        {
-            const int S = 24;
-            const int R = 7;
-            var tex = new Texture2D(S, S, TextureFormat.RGBA32, false);
-            tex.filterMode = FilterMode.Bilinear;
-            tex.wrapMode = TextureWrapMode.Clamp;
-            tex.hideFlags = HideFlags.HideAndDontSave;
-            Color clear = new Color(0f, 0f, 0f, 0f);
-
-            for (int y = 0; y < S; y++)
-            {
-                for (int x = 0; x < S; x++)
-                {
-                    int dx = x < R ? R - x : (x >= S - R ? x - (S - R - 1) : 0);
-                    int dy = y < R ? R - y : (y >= S - R ? y - (S - R - 1) : 0);
-                    float d = Mathf.Sqrt(dx * dx + dy * dy);
-                    if (d > R)
-                    {
-                        tex.SetPixel(x, y, clear);
-                    }
-                    else
-                    {
-                        float alpha = Mathf.Clamp01(R - d + 0.5f) * fill.a;
-                        float grad = (float)y / S;
-                        Color c = Color.Lerp(fill * 0.78f, Color.Lerp(fill, Color.white, 0.16f), grad);
-                        c.a = alpha;
-                        tex.SetPixel(x, y, c);
-                    }
-                }
-            }
-            tex.Apply();
-            return tex;
+            if (Main.PauseNroGui && !anyOpen)
+                Main.PauseNroGui = false;
         }
 
         private void OnGUI()
         {
-            if (Main.PauseNroGui || PokeUiIconHelper.IsAnyPokemonModalOpen() || !MubiCommandBridge.ShouldShowHud())
-                return;
+            if (Main.PauseNroGui) return;
+            if (!MubiCommandBridge.ShouldShowHud()) return;
+            if (PokeUiIconHelper.IsAnyPokemonModalOpen()) return;
+            if (_buttons == null || _buttons.Length == 0) return;
 
-            GUI.depth = -100;
+            EnsureGuiStyles();
 
-            float sw = Screen.width;
-            float sh = Screen.height;
-            float scale = Mathf.Clamp(Mathf.Min(sw / 1280f, sh / 720f), 0.70f, 2.2f);
+            float scale = Mathf.Clamp(Screen.height / 720f, 0.72f, 2.2f);
+            float itemSize = 54f * scale;
+            float spacing = 10f * scale;
+            float marginRight = 14f * scale;
+            float marginTop = 10f * scale;
+            float labelH = 18f * scale;
 
-            int count = ButtonLabels.Length;
-            float pad = Mathf.Round(4f * scale);
-            float gap = Mathf.Round(6f * scale);
-            float btnW = Mathf.Round(74f * scale);
-            float btnH = Mathf.Round(54f * scale);
+            int count = _buttons.Length;
+            float totalW = count * itemSize + (count - 1) * spacing;
+            float startX = Screen.width - totalW - marginRight;
 
-            float maxTotalW = sw * 0.45f;
-            float totalW = pad * 2f + count * btnW + (count - 1) * gap;
-            if (totalW > maxTotalW)
-            {
-                btnW = Mathf.Floor((maxTotalW - pad * 2f - (count - 1) * gap) / count);
-                totalW = pad * 2f + count * btnW + (count - 1) * gap;
-            }
-            float totalH = btnH + pad * 2f;
-
-            float marginRight = Mathf.Round(10f * scale);
-            float marginTop = Mathf.Round(8f * scale);
-            Rect barRect = new Rect(sw - totalW - marginRight, marginTop, totalW, totalH);
-
-            int fontSize = Mathf.Clamp(Mathf.RoundToInt(10.5f * scale), 9, 22);
-            EnsureStyles(fontSize);
-
-            // Soft borderless floating buttons (no harsh outer rectangle border!)
-            float x = barRect.x + pad;
-            float y = barRect.y + pad;
-            float iconSz = Mathf.Round(Mathf.Min(btnW * 0.50f, btnH * 0.58f));
-            float lblH = Mathf.Round(btnH * 0.34f);
+            _labelStyle.fontSize = Mathf.Max(10, Mathf.RoundToInt(11.5f * scale));
+            _labelShadowStyle.fontSize = _labelStyle.fontSize;
 
             for (int i = 0; i < count; i++)
             {
-                Rect btnRect = new Rect(x, y, btnW, btnH);
-                if (GUI.Button(btnRect, GUIContent.none, _btnStyles[i]))
+                float bx = startX + i * (itemSize + spacing);
+                float by = marginTop;
+                Rect hitRect = new Rect(bx, by, itemSize, itemSize + labelH);
+                Rect discRect = new Rect(bx, by, itemSize, itemSize);
+
+                // Floating glossy circular emblem (NO square box!)
+                if (_cachedEmblemDiscs[i] != null)
+                    GUI.DrawTexture(discRect, _cachedEmblemDiscs[i], ScaleMode.ScaleToFit, true);
+
+                // Crisp borderless game icon inside emblem
+                if (_cachedIcons[i] != null)
                 {
-                    OpenModalByIndex(i);
+                    float pad = itemSize * 0.14f;
+                    Rect iconRect = new Rect(bx + pad, by + pad, itemSize - pad * 2f, itemSize - pad * 2f);
+                    GUI.DrawTexture(iconRect, _cachedIcons[i], ScaleMode.ScaleToFit, true);
+                }
+
+                // Dragon Hera crisp dark-outlined floating text below icon
+                string lbl = (i == 5)
+                    ? (PokePetProgressStore.IsCompanionFollowing ? "Theo: BẬT" : "Theo: TẮT")
+                    : _buttons[i].label;
+                Rect lblRect = new Rect(bx - 10f * scale, by + itemSize - 2f * scale, itemSize + 20f * scale, labelH);
+                GUI.Label(new Rect(lblRect.x + 1.2f, lblRect.y + 1.2f, lblRect.width, lblRect.height), lbl, _labelShadowStyle);
+                GUI.Label(lblRect, lbl, _labelStyle);
+
+                // Invisible clean hit button so zero Unity grey box ever appears
+                if (GUI.Button(hitRect, GUIContent.none, GUIStyle.none))
+                {
+                    PokeUiIconHelper.SuppressNroPointerAndChat(0.35f);
+                    MubiMusicManager.Instance?.PlaySFX("sfx_click");
+                    try { _buttons[i].onClick?.Invoke(); } catch { }
                     if (Event.current != null) Event.current.Use();
-                    return;
                 }
-
-                if (_btnIcons != null && _btnIcons[i] != null)
-                {
-                    Rect iconRect = new Rect(
-                        btnRect.x + (btnRect.width - iconSz) * 0.5f,
-                        btnRect.y + Mathf.Round(3f * scale),
-                        iconSz,
-                        iconSz
-                    );
-                    GUI.DrawTexture(iconRect, _btnIcons[i], ScaleMode.ScaleToFit, true);
-                }
-
-                Rect lblRect = new Rect(btnRect.x + 1f, btnRect.yMax - lblH - 1f, btnRect.width - 2f, lblH);
-                GUI.Label(lblRect, ButtonLabels[i], _labelStyle);
-
-                x += btnW + gap;
             }
         }
 
-        private void OnDestroy()
+        private void OpenPet7Tab(int startTab)
         {
-            if (_barBgTex != null) Destroy(_barBgTex);
-            if (_barBorderTex != null) Destroy(_barBorderTex);
-            if (_btnTexNormal != null)
-            {
-                for (int i = 0; i < _btnTexNormal.Length; i++)
-                    if (_btnTexNormal[i] != null) Destroy(_btnTexNormal[i]);
-            }
-            if (_btnTexActive != null)
-            {
-                for (int i = 0; i < _btnTexActive.Length; i++)
-                    if (_btnTexActive[i] != null) Destroy(_btnTexActive[i]);
-            }
-            if (Instance == this) Instance = null;
+            var ui = EnsureController<DragonHeraPetUI>("DragonHeraPetUI_Host");
+            ui.Open(null, startTab);
+        }
+
+        private void OpenPetChest()
+        {
+            PokeMonPetChestUI.Open();
+        }
+
+        private void OpenArena3v3()
+        {
+            var ui = EnsureController<PokeArena25DController>("PokeArena25D_Controller");
+            ui.OpenArena();
+        }
+
+        private void OpenEvents()
+        {
+            // Open the full working 6-Tab Dragon Hera Event Modal!
+            HudPokeButtons.OpenEventModal(0);
+        }
+
+        private void OpenBag()
+        {
+            var ui = EnsureController<PokeMonDragonHeraBagUI>("PokeMonDragonHeraBagUI_Host");
+            ui.Open(null);
+        }
+
+        private void ToggleCompanionQuick()
+        {
+            PokePetProgressStore.IsCompanionFollowing = !PokePetProgressStore.IsCompanionFollowing;
+            MubiMusicManager.Instance?.PlaySFX("sfx_claim");
+            int idx = Mathf.Clamp(PokePetProgressStore.ActiveCompanionRosterIndex, 0, DragonHeraPetUI.Roster.Length - 1);
+            string nm = DragonHeraPetUI.Roster[idx].name;
+            HudPokeButtons.ShowQuickToast(PokePetProgressStore.IsCompanionFollowing
+                ? $"Đã bật {nm} đi theo phụ hỗ trợ tấn công!"
+                : $"Đã thu hồi {nm} khỏi chế độ theo phụ.");
         }
     }
 }

@@ -5397,6 +5397,10 @@ public class Char : IMapObject
                 {
                     return;
                 }
+                if ((isPet || this == myPetz()) && MubiPokemonUI.PokeCompanionFollower.TryPaintServerDiscipleAsPokemon(g, this))
+                {
+                    return;
+                }
                 if (petFollow != null)
                 {
                     petFollow.paint(g);

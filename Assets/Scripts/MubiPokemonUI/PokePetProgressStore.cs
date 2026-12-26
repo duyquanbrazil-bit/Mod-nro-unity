@@ -1,112 +1,496 @@
+using System;
 using UnityEngine;
 
 namespace MubiPokemonUI
 {
     /// <summary>
-    /// Persistent Pet progression & 3-Slot Active Squad store (saved via PlayerPrefs).
-    /// Powers real interactive Pet Upgrading (Level, Stars, Evolution Form) in DragonHeraPetUI
-    /// and feeds the player's actual 3 slotted upgraded 3D Pokémon into PokeArena25DController.
+    /// Unified Pet 7-Tab Upgrade Store (Thuộc Tính, Thân Mật, Kỹ Năng, Trang Bị Pet, Huấn Luyện EV,
+    /// Tiến Hoá 3 Bậc chuẩn xác, Gen IV), 3-Slot 3v3 Squad, Companion Pet Follow, and Event Rewards.
+    /// Evolution rules (exact user spec):
+    ///   - Thường -> Bá Chủ:     300 Mảnh Bá Chủ
+    ///   - Bá Chủ -> Cộng Hưởng: Bắt buộc đã đạt Bá Chủ + 300 Mảnh Cộng Hưởng
+    ///   - Cộng Hưởng -> Cực Đại (Dynamax): Bắt buộc đã đạt Cộng Hưởng + 1000 Mảnh Dynamax
     /// </summary>
     public static class PokePetProgressStore
     {
-        private const string PrefPrefix = "MUBI_PET_V2_";
+        private const string PFX = "POKENRO_V3_PET_";
 
-        public static int GetLevel(string slug) => Mathf.Clamp(PlayerPrefs.GetInt(PrefPrefix + "LV_" + slug, 10), 1, 100);
-        public static int GetStars(string slug) => Mathf.Clamp(PlayerPrefs.GetInt(PrefPrefix + "ST_" + slug, 0), 0, 10);
-        public static int GetFormTier(string slug) => Mathf.Clamp(PlayerPrefs.GetInt(PrefPrefix + "FM_" + slug, 0), 0, 2);
+        public const int REQ_SHARDS_BACHU = 300;
+        public const int REQ_SHARDS_CONGHUONG = 300;
+        public const int REQ_SHARDS_DYNAMAX = 1000;
 
-        public static int GetTeamSlotRosterIndex(int slotIndex)
+        public struct EvoRequirement
         {
-            slotIndex = Mathf.Clamp(slotIndex, 0, 2);
-            int def = slotIndex; // 0: Arceus, 1: Vua Kiếm, 2: Vua Khiên
-            return Mathf.Clamp(PlayerPrefs.GetInt(PrefPrefix + "TEAM_" + slotIndex, def), 0, DragonHeraPetUI.Roster.Length - 1);
+            public int currentForm;
+            public int targetForm; // 1 = Bá Chủ, 2 = Cộng Hưởng, 3 = Cực Đại (Dynamax)
+            public string targetFormName;
+            public string matName;
+            public int reqMatCount;
+            public int haveMatCount;
+            public bool prevFormSatisfied;
+            public bool canEvolve;
+            public bool isMaxForm;
+            public string summaryRichText;
+            public string failReason;
         }
 
-        public static void SetTeamSlot(int slotIndex, int rosterIndex)
+        private static void EnsureStarterInit()
         {
-            slotIndex = Mathf.Clamp(slotIndex, 0, 2);
-            rosterIndex = Mathf.Clamp(rosterIndex, 0, DragonHeraPetUI.Roster.Length - 1);
-
-            // If this pet is already in another slot, swap cleanly so 3 slots are always distinct
-            int prevInTarget = GetTeamSlotRosterIndex(slotIndex);
-            for (int s = 0; s < 3; s++)
-            {
-                if (s != slotIndex && GetTeamSlotRosterIndex(s) == rosterIndex)
-                {
-                    PlayerPrefs.SetInt(PrefPrefix + "TEAM_" + s, prevInTarget);
-                }
-            }
-            PlayerPrefs.SetInt(PrefPrefix + "TEAM_" + slotIndex, rosterIndex);
+            if (PlayerPrefs.GetInt(PFX + "INIT_V3", 0) == 1) return;
+            PlayerPrefs.SetInt(PFX + "INIT_V3", 1);
+            // Starter pack so player can immediately test upgrading & farming towards 300/300/1000
+            PlayerPrefs.SetInt(PFX + "MAT_BACHU", 320);
+            PlayerPrefs.SetInt(PFX + "MAT_CONGHUONG", 120);
+            PlayerPrefs.SetInt(PFX + "MAT_DYNAMAX", 250);
+            PlayerPrefs.SetInt(PFX + "MAT_EXP", 80);
+            PlayerPrefs.SetInt(PFX + "MAT_BERRY", 40);
+            PlayerPrefs.SetInt(PFX + "MAT_SKILLBOOK", 30);
+            PlayerPrefs.SetInt(PFX + "MAT_GEARSTONE", 40);
+            PlayerPrefs.SetInt(PFX + "MAT_TRAINPILL", 50);
+            PlayerPrefs.SetInt(PFX + "MAT_GENEDNA", 25);
+            PlayerPrefs.SetInt(PFX + "ARENA_PTS", 100);
+            PlayerPrefs.SetInt(PFX + "COMP_FOLLOW", 1);
+            PlayerPrefs.SetInt(PFX + "COMP_IDX", 0);
             PlayerPrefs.Save();
         }
 
-        public static int FindSlotOfPet(int rosterIndex)
+        // === MATERIALS ===
+        public static int ShardsBaChu
         {
-            for (int s = 0; s < 3; s++)
+            get { EnsureStarterInit(); return Mathf.Max(0, PlayerPrefs.GetInt(PFX + "MAT_BACHU", 320)); }
+            set { EnsureStarterInit(); PlayerPrefs.SetInt(PFX + "MAT_BACHU", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
+        public static int ShardsCongHuong
+        {
+            get { EnsureStarterInit(); return Mathf.Max(0, PlayerPrefs.GetInt(PFX + "MAT_CONGHUONG", 120)); }
+            set { EnsureStarterInit(); PlayerPrefs.SetInt(PFX + "MAT_CONGHUONG", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
+        public static int ShardsDynamax
+        {
+            get { EnsureStarterInit(); return Mathf.Max(0, PlayerPrefs.GetInt(PFX + "MAT_DYNAMAX", 250)); }
+            set { EnsureStarterInit(); PlayerPrefs.SetInt(PFX + "MAT_DYNAMAX", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
+        public static int ExpStones
+        {
+            get { EnsureStarterInit(); return Mathf.Max(0, PlayerPrefs.GetInt(PFX + "MAT_EXP", 80)); }
+            set { EnsureStarterInit(); PlayerPrefs.SetInt(PFX + "MAT_EXP", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
+        public static int Berries
+        {
+            get { EnsureStarterInit(); return Mathf.Max(0, PlayerPrefs.GetInt(PFX + "MAT_BERRY", 40)); }
+            set { EnsureStarterInit(); PlayerPrefs.SetInt(PFX + "MAT_BERRY", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
+        public static int SkillBooks
+        {
+            get { EnsureStarterInit(); return Mathf.Max(0, PlayerPrefs.GetInt(PFX + "MAT_SKILLBOOK", 30)); }
+            set { EnsureStarterInit(); PlayerPrefs.SetInt(PFX + "MAT_SKILLBOOK", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
+        public static int GearStones
+        {
+            get { EnsureStarterInit(); return Mathf.Max(0, PlayerPrefs.GetInt(PFX + "MAT_GEARSTONE", 40)); }
+            set { EnsureStarterInit(); PlayerPrefs.SetInt(PFX + "MAT_GEARSTONE", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
+        public static int TrainPills
+        {
+            get { EnsureStarterInit(); return Mathf.Max(0, PlayerPrefs.GetInt(PFX + "MAT_TRAINPILL", 50)); }
+            set { EnsureStarterInit(); PlayerPrefs.SetInt(PFX + "MAT_TRAINPILL", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
+        public static int GeneDna
+        {
+            get { EnsureStarterInit(); return Mathf.Max(0, PlayerPrefs.GetInt(PFX + "MAT_GENEDNA", 25)); }
+            set { EnsureStarterInit(); PlayerPrefs.SetInt(PFX + "MAT_GENEDNA", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
+        public static int ArenaPoints
+        {
+            get { EnsureStarterInit(); return Mathf.Max(0, PlayerPrefs.GetInt(PFX + "ARENA_PTS", 100)); }
+            set { EnsureStarterInit(); PlayerPrefs.SetInt(PFX + "ARENA_PTS", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
+        // === TAB 1: THUỘC TÍNH (LEVEL + STARS) ===
+        public static int GetLevel(string slug) => Mathf.Clamp(PlayerPrefs.GetInt(PFX + "LV_" + slug, 10), 1, 100);
+        public static int GetStars(string slug) => Mathf.Clamp(PlayerPrefs.GetInt(PFX + "ST_" + slug, 0), 0, 10);
+        public static int GetForm(string slug) => Mathf.Clamp(PlayerPrefs.GetInt(PFX + "FM_" + slug, 0), 0, 3);
+
+        public static bool TryUpgradeLevel(string slug, out string msg)
+        {
+            EnsureStarterInit();
+            int lv = GetLevel(slug);
+            if (lv >= 100) { msg = "Pet đã đạt cấp tối đa Lv.100!"; return false; }
+            int cost = 2 + (lv / 20);
+            if (ExpStones < cost)
             {
-                if (GetTeamSlotRosterIndex(s) == rosterIndex) return s;
+                msg = $"Thiếu Đá EXP! Cần {cost} (đang có {ExpStones}). Kiếm thêm ở Đấu 3v3 / Sự Kiện / Trứng!";
+                return false;
             }
+            ExpStones -= cost;
+            int nextLv = Mathf.Min(100, lv + 5);
+            PlayerPrefs.SetInt(PFX + "LV_" + slug, nextLv);
+            PlayerPrefs.Save();
+            msg = $"Nâng cấp Lv.{lv} → Lv.{nextLv} (-{cost} Đá EXP)!";
+            return true;
+        }
+
+        public static bool TryBreakthroughStar(string slug, out string msg)
+        {
+            EnsureStarterInit();
+            int st = GetStars(slug);
+            if (st >= 10) { msg = "Pet đã đạt tối đa 10 ★!"; return false; }
+            int cost = 5 + st * 3;
+            if (ExpStones < cost)
+            {
+                msg = $"Thiếu Đá EXP đột phá! Cần {cost} (có {ExpStones}).";
+                return false;
+            }
+            ExpStones -= cost;
+            int nextSt = st + 1;
+            PlayerPrefs.SetInt(PFX + "ST_" + slug, nextSt);
+            PlayerPrefs.Save();
+            msg = $"Đột phá thành công {nextSt} ★ (-{cost} Đá EXP)!";
+            return true;
+        }
+
+        // === TAB 2: THÂN MẬT (FRIENDSHIP 0..50) ===
+        public static int GetFriendship(string slug) => Mathf.Clamp(PlayerPrefs.GetInt(PFX + "FR_" + slug, 1), 0, 50);
+
+        public static bool TryFeedFriendship(string slug, int amount, out string msg)
+        {
+            EnsureStarterInit();
+            int cur = GetFriendship(slug);
+            if (cur >= 50) { msg = "Thân Mật đã đạt tối đa Lv.50!"; return false; }
+            int cost = Mathf.Max(1, amount);
+            if (Berries < cost)
+            {
+                msg = $"Thiếu Quả Berry! Cần {cost} (đang có {Berries}).";
+                return false;
+            }
+            Berries -= cost;
+            int next = Mathf.Min(50, cur + amount);
+            PlayerPrefs.SetInt(PFX + "FR_" + slug, next);
+            PlayerPrefs.Save();
+            msg = $"Tăng Thân Mật Lv.{cur} → Lv.{next} (+{next * 2}% HP & +{next}% Chí mạng)!";
+            return true;
+        }
+
+        // === TAB 3: KỸ NĂNG (4 SKILLS LV 1..20) ===
+        public static int GetSkillLevel(string slug, int skillSlot)
+            => Mathf.Clamp(PlayerPrefs.GetInt(PFX + "SK_" + slug + "_" + skillSlot, 1), 1, 20);
+
+        public static bool TryUpgradeSkill(string slug, int skillSlot, out string msg)
+        {
+            EnsureStarterInit();
+            int cur = GetSkillLevel(slug, skillSlot);
+            if (cur >= 20) { msg = "Kỹ năng đã đạt tối đa Lv.20!"; return false; }
+            int cost = 1 + (cur / 4);
+            if (SkillBooks < cost)
+            {
+                msg = $"Thiếu Sách Kỹ Năng! Cần {cost} (có {SkillBooks}).";
+                return false;
+            }
+            SkillBooks -= cost;
+            int next = cur + 1;
+            PlayerPrefs.SetInt(PFX + "SK_" + slug + "_" + skillSlot, next);
+            PlayerPrefs.Save();
+            msg = $"Nâng Chiêu {skillSlot + 1} lên Lv.{next} (+{(next - 1) * 8}% sát thương chiêu)!";
+            return true;
+        }
+
+        // === TAB 4: TRANG BỊ PET (6 HELD GEAR SLOTS LV 0..15) ===
+        public static readonly string[] PetGearSlotNames = {
+            "Vũ Khí Hệ", "Giáp Long Lân", "Nhẫn Công Kích",
+            "Dây Chuyền Thủ", "Đá Tốc Độ", "Ấn Ký Thần"
+        };
+
+        public static int GetPetGearLevel(string slug, int gearSlot)
+            => Mathf.Clamp(PlayerPrefs.GetInt(PFX + "GR_" + slug + "_" + gearSlot, 0), 0, 15);
+
+        public static bool TryUpgradePetGear(string slug, int gearSlot, out string msg)
+        {
+            EnsureStarterInit();
+            int cur = GetPetGearLevel(slug, gearSlot);
+            if (cur >= 15) { msg = $"{PetGearSlotNames[gearSlot]} đã cường hoá tối đa +15!"; return false; }
+            int cost = 2 + cur;
+            if (GearStones < cost)
+            {
+                msg = $"Thiếu Đá Cường Hoá! Cần {cost} (có {GearStones}).";
+                return false;
+            }
+            GearStones -= cost;
+            int next = cur + 1;
+            PlayerPrefs.SetInt(PFX + "GR_" + slug + "_" + gearSlot, next);
+            PlayerPrefs.Save();
+            string action = cur == 0 ? "Trang bị & kích hoạt" : "Cường hoá";
+            msg = $"{action} {PetGearSlotNames[gearSlot]} +{next} (-{cost} Đá Cường Hoá)!";
+            return true;
+        }
+
+        // === TAB 5: HUẤN LUYỆN (EV 0..100 FOR HP, ATK, DEF, SPD) ===
+        public static readonly string[] TrainStatNames = { "Huấn Luyện HP", "Huấn Luyện Công", "Huấn Luyện Thủ", "Huấn Luyện Tốc" };
+
+        public static int GetTrainEv(string slug, int statIdx)
+            => Mathf.Clamp(PlayerPrefs.GetInt(PFX + "EV_" + slug + "_" + statIdx, 0), 0, 100);
+
+        public static bool TryTrainStat(string slug, int statIdx, out string msg)
+        {
+            EnsureStarterInit();
+            int cur = GetTrainEv(slug, statIdx);
+            if (cur >= 100) { msg = $"{TrainStatNames[statIdx]} đã đạt tối đa 100/100!"; return false; }
+            int cost = 2;
+            if (TrainPills < cost)
+            {
+                msg = $"Thiếu Viên Huấn Luyện! Cần {cost} (có {TrainPills}).";
+                return false;
+            }
+            TrainPills -= cost;
+            int next = Mathf.Min(100, cur + 10);
+            PlayerPrefs.SetInt(PFX + "EV_" + slug + "_" + statIdx, next);
+            PlayerPrefs.Save();
+            msg = $"{TrainStatNames[statIdx]}: {cur} → {next}/100 (-{cost} Viên HL)!";
+            return true;
+        }
+
+        // === TAB 6: TIẾN HOÁ (EXACT 300 BÁ CHỦ -> 300 CỘNG HƯỞNG -> 1000 DYNAMAX!) ===
+        public static EvoRequirement EvaluateEvolution(string slug, int targetStage)
+        {
+            EnsureStarterInit();
+            int curForm = GetForm(slug);
+            targetStage = Mathf.Clamp(targetStage, 1, 3);
+            var req = new EvoRequirement { currentForm = curForm, targetForm = targetStage, targetFormName = GetFormLabel(targetStage) };
+
+            if (curForm >= targetStage)
+            {
+                req.isMaxForm = true;
+                req.prevFormSatisfied = true;
+                req.canEvolve = false;
+                req.summaryRichText = $"<color=#66FF88>✓ Đã mở khoá hình thái {req.targetFormName}!</color>";
+                req.failReason = $"Pet đã đạt bậc {req.targetFormName} rồi!";
+                return req;
+            }
+
+            if (targetStage == 1)
+            {
+                req.prevFormSatisfied = true;
+                req.matName = "Mảnh Bá Chủ";
+                req.reqMatCount = REQ_SHARDS_BACHU; // 300
+                req.haveMatCount = ShardsBaChu;
+            }
+            else if (targetStage == 2)
+            {
+                req.prevFormSatisfied = (curForm >= 1); // Phải lên Bá Chủ trước!
+                req.matName = "Mảnh Cộng Hưởng";
+                req.reqMatCount = REQ_SHARDS_CONGHUONG; // 300
+                req.haveMatCount = ShardsCongHuong;
+            }
+            else
+            {
+                req.prevFormSatisfied = (curForm >= 2); // Phải lên Cộng Hưởng trước!
+                req.matName = "Mảnh Dynamax";
+                req.reqMatCount = REQ_SHARDS_DYNAMAX; // 1000
+                req.haveMatCount = ShardsDynamax;
+            }
+
+            bool okMat = req.haveMatCount >= req.reqMatCount;
+            req.canEvolve = req.prevFormSatisfied && okMat;
+
+            string prevLine = targetStage == 1
+                ? "<color=#66FF88>✓ Bậc hiện tại: Thường</color>"
+                : (targetStage == 2
+                    ? (req.prevFormSatisfied ? "<color=#66FF88>✓ Đã tiến hoá BÁ CHỦ</color>" : "<color=#FF6666>✗ Bắt buộc lên BÁ CHỦ trước!</color>")
+                    : (req.prevFormSatisfied ? "<color=#66FF88>✓ Đã tiến hoá CỘNG HƯỞNG</color>" : "<color=#FF6666>✗ Bắt buộc lên CỘNG HƯỞNG trước!</color>"));
+
+            string matLine = okMat
+                ? $"<color=#66FF88>✓ {req.matName}: {req.haveMatCount}/{req.reqMatCount}</color>"
+                : $"<color=#FF6666>✗ {req.matName}: {req.haveMatCount}/{req.reqMatCount}</color>";
+
+            req.summaryRichText = $"{prevLine}\n{matLine}";
+
+            if (!req.prevFormSatisfied)
+                req.failReason = targetStage == 2
+                    ? "Phải tiến hoá lên BÁ CHỦ trước mới được tiến hoá CỘNG HƯỞNG!"
+                    : "Phải tiến hoá lên CỘNG HƯỞNG trước mới được tiến hoá CỰC ĐẠI (Dynamax)!";
+            else if (!okMat)
+                req.failReason = $"Chưa đủ {req.matName}! Cần {req.reqMatCount} (hiện có {req.haveMatCount}). Kiếm thêm ở Ấp Trứng / Sự Kiện / Đấu 3v3!";
+
+            return req;
+        }
+
+        public static bool TryEvolveToStage(string slug, int targetStage, out string msg)
+        {
+            var req = EvaluateEvolution(slug, targetStage);
+            if (!req.canEvolve) { msg = req.failReason; return false; }
+
+            if (targetStage == 1) ShardsBaChu -= REQ_SHARDS_BACHU;
+            else if (targetStage == 2) ShardsCongHuong -= REQ_SHARDS_CONGHUONG;
+            else if (targetStage == 3) ShardsDynamax -= REQ_SHARDS_DYNAMAX;
+
+            PlayerPrefs.SetInt(PFX + "FM_" + slug, targetStage);
+            PlayerPrefs.Save();
+            msg = $"TIẾN HOÁ THÀNH CÔNG lên {req.targetFormName} (-{req.reqMatCount} {req.matName})!";
+            return true;
+        }
+
+        // === TAB 7: GEN (4 GENE CORES: 0=B, 1=A, 2=S, 3=SS, 4=SSS) ===
+        public static readonly string[] GeneNames = { "Gen Sinh Mệnh (HP)", "Gen Bạo Lực (ATK)", "Gen Kim Cang (DEF)", "Gen Thần Tốc (SPD)" };
+        public static readonly string[] GeneGrades = { "B", "A", "S", "SS", "SSS" };
+
+        public static int GetGeneRank(string slug, int geneIdx)
+            => Mathf.Clamp(PlayerPrefs.GetInt(PFX + "GN_" + slug + "_" + geneIdx, 0), 0, 4);
+
+        public static bool TryAwakenGene(string slug, int geneIdx, out string msg)
+        {
+            EnsureStarterInit();
+            int cur = GetGeneRank(slug, geneIdx);
+            if (cur >= 4) { msg = $"{GeneNames[geneIdx]} đã đạt cấp tối thượng SSS!"; return false; }
+            int cost = 3 + cur * 3;
+            if (GeneDna < cost)
+            {
+                msg = $"Thiếu Tinh Chất Gen DNA! Cần {cost} (có {GeneDna}).";
+                return false;
+            }
+            GeneDna -= cost;
+            int next = cur + 1;
+            PlayerPrefs.SetInt(PFX + "GN_" + slug + "_" + geneIdx, next);
+            PlayerPrefs.Save();
+            msg = $"Thức tỉnh {GeneNames[geneIdx]}: {GeneGrades[cur]} → {GeneGrades[next]} (+{next * 10}% chỉ số)!";
+            return true;
+        }
+
+        // === 3-SLOT ACTIVE ARENA SQUAD ===
+        public static int GetTeamSlotRosterIndex(int slot, int maxRoster = 48)
+        {
+            EnsureStarterInit();
+            slot = Mathf.Clamp(slot, 0, 2);
+            int v = PlayerPrefs.GetInt(PFX + "TEAM_" + slot, slot);
+            return Mathf.Clamp(v, 0, Mathf.Max(0, maxRoster - 1));
+        }
+
+        public static void SetTeamSlotRosterIndex(int slot, int rosterIdx)
+        {
+            EnsureStarterInit();
+            slot = Mathf.Clamp(slot, 0, 2);
+            PlayerPrefs.SetInt(PFX + "TEAM_" + slot, Mathf.Max(0, rosterIdx));
+            PlayerPrefs.Save();
+        }
+
+        public static int FindTeamSlotOfRosterIndex(int rosterIdx, int maxRoster = 48)
+        {
+            for (int i = 0; i < 3; i++)
+                if (GetTeamSlotRosterIndex(i, maxRoster) == rosterIdx) return i;
             return -1;
         }
 
-        public static int LevelUp(string slug, int delta = 5)
+        // === MAP COMPANION FOLLOWER ("Dắt pet đi theo phụ") ===
+        public static int ActiveCompanionRosterIndex
         {
-            int lv = Mathf.Clamp(GetLevel(slug) + delta, 1, 100);
-            PlayerPrefs.SetInt(PrefPrefix + "LV_" + slug, lv);
+            get { EnsureStarterInit(); return Mathf.Max(0, PlayerPrefs.GetInt(PFX + "COMP_IDX", 0)); }
+            set { EnsureStarterInit(); PlayerPrefs.SetInt(PFX + "COMP_IDX", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        }
+
+        public static bool IsCompanionFollowing
+        {
+            get { EnsureStarterInit(); return PlayerPrefs.GetInt(PFX + "COMP_FOLLOW", 1) == 1; }
+            set { EnsureStarterInit(); PlayerPrefs.SetInt(PFX + "COMP_FOLLOW", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        // === EVENT REWARDS PERSISTENCE ===
+        public static int CheckinDaysClaimed
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(PFX + "EVT_CHECKIN_DAYS", 0), 0, 7);
+            set { PlayerPrefs.SetInt(PFX + "EVT_CHECKIN_DAYS", Mathf.Clamp(value, 0, 7)); PlayerPrefs.Save(); }
+        }
+
+        public static string LastCheckinDate
+        {
+            get => PlayerPrefs.GetString(PFX + "EVT_CHECKIN_DATE", "");
+            set { PlayerPrefs.SetString(PFX + "EVT_CHECKIN_DATE", value ?? ""); PlayerPrefs.Save(); }
+        }
+
+        public static bool IsOnlineMilestoneClaimed(int idx)
+            => PlayerPrefs.GetInt(PFX + "EVT_ONLINE_" + idx, 0) == 1;
+
+        public static void MarkOnlineMilestoneClaimed(int idx)
+        {
+            PlayerPrefs.SetInt(PFX + "EVT_ONLINE_" + idx, 1);
             PlayerPrefs.Save();
-            return lv;
         }
 
-        public static int BreakthroughStar(string slug)
+        public static bool IsDailyQuestClaimed(int idx)
+            => PlayerPrefs.GetString(PFX + "EVT_QUEST_" + idx, "") == DateTime.Now.ToString("yyyyMMdd");
+
+        public static void MarkDailyQuestClaimed(int idx)
         {
-            int st = Mathf.Clamp(GetStars(slug) + 1, 0, 10);
-            PlayerPrefs.SetInt(PrefPrefix + "ST_" + slug, st);
+            PlayerPrefs.SetString(PFX + "EVT_QUEST_" + idx, DateTime.Now.ToString("yyyyMMdd"));
             PlayerPrefs.Save();
-            return st;
         }
 
-        public static int EvolveNextForm(string slug)
+        // === COMBINED 7-TAB STAT FORMULA ===
+        public static void GetScaledStats(string slug, int baseHp, int baseAtk, int baseDef, int baseSpd,
+            out int hp, out int atk, out int def, out int spd, out int power)
         {
-            int fm = Mathf.Clamp(GetFormTier(slug) + 1, 0, 2);
-            PlayerPrefs.SetInt(PrefPrefix + "FM_" + slug, fm);
-            PlayerPrefs.Save();
-            return fm;
+            int lv = GetLevel(slug);
+            int st = GetStars(slug);
+            int fm = GetForm(slug);
+            int fr = GetFriendship(slug);
+            int gearSum = 0;
+            for (int g = 0; g < 6; g++) gearSum += GetPetGearLevel(slug, g);
+
+            float lvMul = 1f + (lv - 1) * 0.045f;
+            float stMul = 1f + st * 0.14f;
+            float fmMul = fm == 0 ? 1f : (fm == 1 ? 1.45f : (fm == 2 ? 2.00f : 2.80f));
+            float baseMul = lvMul * stMul * fmMul;
+
+            float hpGene = 1f + GetGeneRank(slug, 0) * 0.10f + fr * 0.02f;
+            float atkGene = 1f + GetGeneRank(slug, 1) * 0.10f + fr * 0.01f;
+            float defGene = 1f + GetGeneRank(slug, 2) * 0.10f;
+            float spdGene = 1f + GetGeneRank(slug, 3) * 0.08f;
+
+            hp = Mathf.RoundToInt(baseHp * baseMul * hpGene) + GetTrainEv(slug, 0) * 18 + gearSum * 35;
+            atk = Mathf.RoundToInt(baseAtk * baseMul * atkGene) + GetTrainEv(slug, 1) * 12 + gearSum * 24;
+            def = Mathf.RoundToInt(baseDef * baseMul * defGene) + GetTrainEv(slug, 2) * 10 + gearSum * 20;
+            spd = Mathf.RoundToInt(baseSpd * (1f + (lv - 1) * 0.01f + st * 0.04f + fm * 0.14f) * spdGene) + GetTrainEv(slug, 3) * 4 + gearSum * 5;
+            power = hp / 2 + atk * 4 + def * 3 + spd * 5;
         }
 
-        public static string GetFormLabel(int formTier)
+        public static string GetFormLabel(int form)
         {
-            if (formTier == 1) return "BÁ CHỦ";
-            if (formTier >= 2) return "CỘNG HƯỞNG";
-            return "DẠNG THƯỜNG";
+            switch (form)
+            {
+                case 1: return "BÁ CHỦ";
+                case 2: return "CỘNG HƯỞNG";
+                case 3: return "CỰC ĐẠI DYNAMAX";
+                default: return "THƯỜNG";
+            }
         }
 
-        public static void ComputeScaledStats(DragonHeraPetUI.PetEntry p, int formTierOverride, out int hp, out int atk, out int def, out int spd)
+        public static string GetFormRarityTag(int form)
         {
-            int lv = GetLevel(p.slug);
-            int st = GetStars(p.slug);
-            int fm = formTierOverride >= 0 ? formTierOverride : GetFormTier(p.slug);
-
-            float lvMul = 1f + (lv - 1) * 0.035f;
-            float starMul = 1f + st * 0.20f;
-            float formMul = fm == 0 ? 1.00f : (fm == 1 ? 1.40f : 1.85f);
-            float totalMul = lvMul * starMul * formMul;
-
-            hp  = Mathf.RoundToInt(p.baseHp * totalMul);
-            atk = Mathf.RoundToInt(p.baseAtk * totalMul);
-            def = Mathf.RoundToInt(p.baseDef * totalMul);
-            spd = Mathf.RoundToInt(p.baseSpd * (1f + st * 0.05f + fm * 0.12f));
+            switch (form)
+            {
+                case 1: return "OverLoad";
+                case 2: return "Synergy";
+                case 3: return "Dynamax";
+                default: return "Normal";
+            }
         }
 
-        public static PetSkillKit GetSkillKitForSlug(string slug)
+        public static string ResolveSkillKey(string slug)
         {
             switch (slug)
             {
-                case "arceus_st":      return PokeMonPetSkillsDB.Get("arceus_sang_the");
-                case "sword_king":     return PokeMonPetSkillsDB.Get("zacian");
-                case "shield_king":    return PokeMonPetSkillsDB.Get("zamazenta");
-                case "dusk_necrozma":  return PokeMonPetSkillsDB.Get("ultra_sun_necro");
-                case "dawn_necrozma":  return PokeMonPetSkillsDB.Get("ultra_moon_necro");
-                default:               return PokeMonPetSkillsDB.Get(slug);
+                case "arceus_st": return "arceus_sang_the";
+                case "sword_king": return "zacian";
+                case "shield_king": return "zamazenta";
+                case "dusk_necrozma": return "ultra_sun_necro";
+                case "dawn_necrozma": return "ultra_moon_necro";
+                default: return slug;
             }
         }
     }

@@ -5102,6 +5102,7 @@ public class GameScr : mScreen, IChatable
                 obj3.paint(g);
             }
         }
+        MubiPokemonUI.PokeCompanionFollower.PaintCompanion(g);
         Char.myCharz().paint(g);
         if (Char.myCharz().skillPaint != null && Char.myCharz().skillInfoPaint() != null && Char.myCharz().indexSkill < Char.myCharz().skillInfoPaint().Length)
         {

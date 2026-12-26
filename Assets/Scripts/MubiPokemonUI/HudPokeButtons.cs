@@ -61,15 +61,26 @@ namespace MubiPokemonUI
 
         private void Update()
         {
-            if (_hudBar != null)
-            {
-                bool visible = MubiCommandBridge.ShouldShowHud() && !PokeUiIconHelper.IsAnyPokemonModalOpen() && (_modal == null || !_modal.IsOpen);
-                if (_hudBar.activeSelf != visible)
-                    _hudBar.SetActive(visible);
-            }
+            // Legacy flat buttons (TIẾN HOÁ / EVENT / POKÉMON) are permanently superseded
+            // by the unified Dragon Hera floating emblem dock (PokeOnGuiDock).
+            if (_hudBar != null && _hudBar.activeSelf)
+                _hudBar.SetActive(false);
 
             if (_toastObj != null && _toastObj.activeSelf && Time.unscaledTime >= _toastHideAt)
                 _toastObj.SetActive(false);
+        }
+
+        public static void OpenEventModal(int tabIndex = 0)
+        {
+            if (_instance == null) AutoInit();
+            if (_instance != null && _instance._modal != null)
+                _instance._modal.Show(tabIndex);
+        }
+
+        public static void ShowQuickToast(string msg)
+        {
+            if (_instance == null) AutoInit();
+            if (_instance != null) _instance.ShowToast(msg);
         }
 
         private void BuildHudBar(Transform parent)
